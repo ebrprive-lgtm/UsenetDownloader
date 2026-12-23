@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="UsenetDownloader.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:converters="using:UsenetDownloader.Converters"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    AllowDrop="True"
+    DragOver="OnDragOver"
+    Drop="OnDrop"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Page.Resources>
+
+    <Grid
+        Background="Transparent"
+        Padding="24"
+        RowSpacing="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+                <TextBlock Text="Usenet Downloader" Style="{StaticResource TitleTextBlockStyle}" />
+            </StackPanel>
+            <Button
+                Grid.Column="1"
+                MinWidth="140"
+                Height="40"
+                VerticalAlignment="Center"
+                Click="OnBrowseNzbClick">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE8E5;" />
+                    <TextBlock Text="Add NZB" />
+                </StackPanel>
+            </Button>
+            <Button
+                Grid.Column="2"
+                MinWidth="44"
+                MinHeight="44"
+                Padding="10"
+                VerticalAlignment="Center"
+                Click="OnOpenDownloadFolderClick"
+                ToolTipService.ToolTip="Open download folder"
+                AutomationProperties.Name="Open download folder">
+                <FontIcon Glyph="&#xE8B7;" />
+            </Button>
+            <Button
+                Grid.Column="3"
+                MinWidth="44"
+                MinHeight="44"
+                Padding="10"
+                VerticalAlignment="Center"
+                Click="OnSettingsClick"
+                ToolTipService.ToolTip="Settings"
+                AutomationProperties.Name="Settings">
+                <FontIcon Glyph="&#xE713;" />
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" AllowDrop="True">
+            <Grid>
+                <ListView
+                    AllowDrop="True"
+                    ItemsSource="{x:Bind ViewModel.Downloads, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.HasDownloads, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Margin="0,0,0,10"
+                                BorderBrush="#FF707070"
+                                BorderThickness="2"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="8">
+                                <Grid>
+                                    <Border
+                                        Background="#FFE7F4E8"
+                                        CornerRadius="8"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding IsSuccessful, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Border
+                                        Background="#FFFBE8E8"
+                                        CornerRadius="8"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Grid Padding="16" ColumnSpacing="14" RowSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Text="{Binding Name}"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Grid.RowSpan="2"
+                                            IsEnabled="{Binding CanRun}"
+                                            Click="OnRunDownloadClick"
+                                            ToolTipService.ToolTip="Open downloaded file"
+                                            AutomationProperties.Name="Open downloaded file">
+                                            <FontIcon Glyph="&#xE768;" />
+                                        </Button>
+                                        <Button
+                                            Grid.Column="2"
+                                            Grid.RowSpan="2"
+                                            Click="OnRemoveDownloadClick"
+                                            ToolTipService.ToolTip="Cancel active download or remove completed item"
+                                            AutomationProperties.Name="Cancel or remove download">
+                                            <FontIcon Glyph="&#xE711;" />
+                                        </Button>
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Text="{Binding Status}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <ProgressBar
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="3"
+                                            Minimum="0"
+                                            Maximum="100"
+                                            Value="{Binding Progress}" />
+                                        <TextBlock
+                                            Grid.Row="3"
+                                            Grid.ColumnSpan="3"
+                                            Text="{Binding ProgressText}"
+                                            ToolTipService.ToolTip="{Binding ProgressText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Grid.Row="4"
+                                            Grid.ColumnSpan="3"
+                                            Text="{Binding WarningsText}"
+                                            Visibility="{Binding HasWarnings, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            FontSize="12"
+                                            TextWrapping="Wrap" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    IsHitTestVisible="False"
+                    Visibility="{x:Bind ViewModel.HasDownloads, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}">
+                    <TextBlock
+                        Text="No downloads queued"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        HorizontalTextAlignment="Center" />
+                    <TextBlock
+                        Text="Drop NZB files here, or choose Add NZB to browse."
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        HorizontalTextAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

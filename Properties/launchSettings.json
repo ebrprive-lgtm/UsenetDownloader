@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "UsenetDownloader (Unpackaged)": {
+      "commandName": "Project"
+    },
+    "UsenetDownloader (Package)": {
+      "commandName": "MsixPackage"
+    }
+  }
+}
