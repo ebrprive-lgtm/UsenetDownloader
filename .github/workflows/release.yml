@@ -1,0 +1,41 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Verify release tag matches app version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content .\UsenetDownloader.csproj -Raw
+          $projectVersion = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($tagVersion -ne $projectVersion) {
+              throw "Release tag $env:GITHUB_REF_NAME does not match project version $projectVersion."
+          }
+
+      - name: Publish self-contained x64 executable
+        shell: pwsh
+        run: |
+          dotnet publish .\UsenetDownloader.csproj --configuration Release --runtime win-x64 --self-contained true --output .\publish -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:EnableMsixTooling=true -p:IncludeAllContentForSelfExtract=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:PublishReadyToRun=false
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME .\publish\UsenetDownloader.exe --title "Usenet Downloader $env:GITHUB_REF_NAME" --generate-notes
