@@ -1,0 +1,127 @@
+# Usenet Downloader
+
+[English](USER_MANUAL.md) | **Nederlands**
+
+### Gebruikershandleiding voor Windows x64
+
+Download de nieuwste [zelfstandige Windows x64-release](https://github.com/ebrprive-lgtm/UsenetDownloader/releases/latest).
+
+> **Alleen voorbeeldgegevens:** Alle servernamen, gebruikersnamen, paden en downloadnamen in deze handleiding zijn fictief. `news.example.net` is een gereserveerd voorbeelddomein. Vervang de voorbeelden in de app door de gegevens van je eigen provider; gebruik ze niet als echte verbindingsgegevens.
+
+![Illustratie van het hoofdvenster van Usenet Downloader met fictieve downloads](images/main-window.svg)
+
+## Wat doet de app?
+
+Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NNTP en stelt de bestanden samen in de map die je hebt gekozen. Je kunt meerdere NZB-bestanden tegelijk in de wachtrij zetten, het aantal verbindingen met je provider beperken, downloads annuleren en optioneel PAR2 gebruiken om downloads te controleren of te herstellen.
+
+| Functie | Beschrijving |
+| --- | --- |
+| NZB's toevoegen | Blader naar een of meer `.nzb`-bestanden of sleep ze naar de app. |
+| Importeren uit RAR | Sleep een `.rar`-archief naar de app om de NZB-bestanden erin toe te voegen. Andere bestanden in het archief worden genegeerd. |
+| Downloads volgen | Elke NZB in de wachtrij heeft een eigen status en voortgangskaart. |
+| Downloads beheren | Annuleer een actieve download, open een beschikbaar resultaatbestand of verwijder een afgeronde kaart. |
+| Bestanden herstellen | Configureer optioneel `par2.exe` om PAR2-sets te controleren en te herstellen. |
+
+## 1. Configureer je NNTP-server
+
+1. Open **Settings** met de tandwielknop in het hoofdvenster. Instellingen worden in een apart venster geopend.
+2. Vul de servernaam, poort, TLS-instelling en eventueel je gebruikersnaam en wachtwoord in.
+3. Kies een downloadmap.
+4. Stel de verbindingslimieten in volgens de voorwaarden van je provider.
+5. Kies **Test connection**. Een geslaagde test wordt groen weergegeven; een mislukte test rood. Beweeg de muis over het resultaat voor de volledige reden.
+6. Kies **Save settings**.
+
+De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een veelgebruikte configuratie, maar dit verschilt per provider. Volg de instructies van je provider.
+
+![Illustratie van Settings met fictieve NNTP-gegevens](images/settings-window.svg)
+
+| Instelling | Betekenis |
+| --- | --- |
+| **Server name** | De NNTP-hostnaam van je provider. |
+| **Port** | De NNTP-poort die je provider opgeeft. |
+| **Use TLS encryption** | Schakel versleutelde NNTP in als je provider dit vereist. |
+| **Username / Password** | Optionele accountgegevens. Het wachtwoord wordt gemaskeerd ingevoerd. |
+| **Download folder** | Bestemming voor samengestelde bestanden en PAR2-herstelbestanden. |
+| **Threads per download** | Het maximale aantal artikel-downloadtaken voor één NZB tegelijk. |
+| **Maximum server connections** | Gedeelde limiet voor verbindingen over alle actieve NZB-downloads. |
+| **Simultaneous downloads** | Het maximale aantal NZB-taken dat de app tegelijk verwerkt. |
+| **PAR2 executable** | Pad naar `par2.exe`, of laat de standaardwaarde staan als het programma via `PATH` beschikbaar is. |
+
+### Voorbeeldinstellingen (fictief)
+
+| Veld | Voorbeeldwaarde |
+| --- | --- |
+| Server | `news.example.net` |
+| Poort / TLS | `563` / ingeschakeld |
+| Gebruikersnaam | `demo-user` |
+| Wachtwoord | `********` |
+| Downloadmap | `C:\Users\Example\Downloads\Usenet` |
+| Threads / verbindingen / gelijktijdige NZB's | `4` / `8` / `2` |
+| PAR2-programma | `par2.exe` |
+
+De voorbeeldgebruikersnaam en het voorbeeldwachtwoord zijn tijdelijke aanduidingen, geen inloggegevens. Instellingen worden opgeslagen voor het huidige Windows-account; het wachtwoord wordt apart bewaard in Windows Password Vault. De verbindingstest stopt na 15 seconden als er geen antwoord is.
+
+## 2. NZB-bestanden toevoegen
+
+### Bladeren
+
+Kies **Add NZB** in het hoofdvenster en selecteer een of meer NZB-bestanden.
+
+### Slepen en neerzetten
+
+- Sleep `.nzb`-bestanden ergens op het hoofdvenster om ze aan de wachtrij toe te voegen.
+- Sleep een `.rar`-archief naar het venster om de NZB-bestanden erin te vinden en toe te voegen. Het archief zelf en alle andere bestanden worden genegeerd.
+- NZB-bestanden uit een RAR-archief worden tijdelijk uitgepakt en verwijderd zodra de download is voltooid, geannuleerd of mislukt.
+- Om de uitpakgrootte te beperken, mag elk ingesloten NZB-bestand maximaal 32 MiB groot zijn. Alle ingesloten NZB-bestanden samen mogen maximaal 128 MiB per archief zijn. Beschadigde, versleutelde of te grote archieven geven een importfout.
+
+Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het downloadgebied. Nieuwe downloads komen bovenaan de lijst te staan.
+
+## 3. De wachtrij volgen en beheren
+
+![Illustratie van geslaagde, actieve en mislukte downloads met fictieve bestandsnamen](images/main-window.svg)
+
+- De **voortgangsbalk en status** tonen de huidige activiteit voor elke NZB.
+- Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt. Actieve en geannuleerde downloads hebben een neutrale achtergrond.
+- **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
+- Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
+- Kies de **X** op een afgeronde kaart om alleen de kaart uit de lijst te verwijderen. Het gedownloade bestand blijft staan.
+- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend.
+- Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
+- Kies de **tandwielknop** om Settings te openen.
+
+De wachtrij wordt alleen tijdens de huidige appsessie bewaard; na het afsluiten wordt deze niet hersteld en worden downloads niet hervat. Laat de app open zolang downloads bezig zijn.
+
+## 4. Gelijktijdige downloads instellen
+
+Gebruik de verbindingsinstellingen om de snelheid af te stemmen op de limieten van je provider:
+
+1. **Threads per download** bepaalt hoeveel artikelen per NZB parallel worden opgehaald.
+2. **Maximum server connections** is het totale aantal NNTP-verbindingen dat door alle actieve NZB's wordt gedeeld.
+3. **Simultaneous downloads** bepaalt hoeveel NZB-taken tegelijk worden uitgevoerd.
+
+Met de fictieve waarden `4` threads, maximaal `8` verbindingen en `2` gelijktijdige NZB's kunnen twee downloads samen maximaal acht verbindingen gebruiken. De limieten van je provider zijn leidend; verlaag deze waarden als je provider verbindingen weigert of beperkt.
+
+## 5. PAR2-herstel gebruiken (optioneel)
+
+Voor PAR2-herstel is het externe programma `par2cmdline` nodig; dit is niet in de app ingebouwd.
+
+1. Download de officiële [Windows-release van Parchive par2cmdline](https://github.com/Parchive/par2cmdline/releases/latest).
+2. Pak `par2.exe` uit.
+3. Blader in Settings naar `par2.exe`, of laat de standaardwaarde staan als het programma via `PATH` beschikbaar is.
+4. Sla de instellingen op. De app controleert PAR2-sets nadat NZB-downloads zijn afgerond.
+
+Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of reparatie meldt. Als het programma ontbreekt, de set beschadigd is of er onvoldoende herstelgegevens zijn, bewaart de app de herstelbestanden en wordt er een waarschuwing getoond.
+
+## Problemen oplossen
+
+| Probleem | Controleer dit |
+| --- | --- |
+| De verbindingstest mislukt | Controleer bij je provider de hostnaam, poort, TLS-instelling, gebruikersnaam en het wachtwoord. Beweeg de muis over het rode resultaat voor details. |
+| Downloads zijn traag of worden geweigerd | Verlaag het aantal threads, de maximale verbindingen of het aantal gelijktijdige downloads om binnen de limieten van je provider te blijven. |
+| Een RAR-archief geeft een fout | Controleer of het archief leesbaar en niet met een wachtwoord beveiligd is, en of de NZB-bestanden binnen de groottelimieten vallen. |
+| PAR2-bestanden blijven staan | Controleer of `par2.exe` beschikbaar is en of de PAR2-set voldoende herstelgegevens bevat. Bestanden blijven bewust staan als herstel niet bevestigd kan worden. |
+| Een bestand opent niet met de play-knop | De app opent alleen bestaande resultaatbestanden die geen `.exe` of `.par2` zijn. Installeer een Windows-app die het bestandstype kan openen. |
+
+## Privacy
+
+Deze handleiding bevat geen echte NNTP-servergegevens of persoonlijke paden. Alle voorbeeldgegevens zijn fictief. Deel geen providergegevens in schermafbeeldingen, ondersteuningsverzoeken of gedeelde logbestanden.

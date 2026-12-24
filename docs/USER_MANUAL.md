@@ -1,5 +1,7 @@
 # Usenet Downloader
 
+**English** | [Nederlands](USER_MANUAL.nl.md)
+
 ### Windows x64 user manual
 
 Download the latest [single-file Windows x64 release](https://github.com/ebrprive-lgtm/UsenetDownloader/releases/latest).
