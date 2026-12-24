@@ -39,6 +39,11 @@ public sealed partial class MainPage : Page
     private async void OnBrowseNzbClick(object sender, RoutedEventArgs e)
     {
         ViewModel.NotifyAddNzbAttempt();
+        if (!ViewModel.HasValidatedServer)
+        {
+            return;
+        }
+
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".nzb");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, App.WindowHandle);
@@ -46,7 +51,7 @@ public sealed partial class MainPage : Page
         try
         {
             var files = await picker.PickMultipleFilesAsync();
-            await ViewModel.AddNzbFilesAsync(files.Select(file => file.Path));
+            await ViewModel.AddNzbFilesAsync(files.Select(file => file.Path), ConfirmDiskSpaceWarningAsync);
         }
         catch (COMException exception)
         {
@@ -145,14 +150,78 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        if (entry.IsActive)
+        ViewModel.CancelOrRemoveDownload(entry);
+    }
+
+    private void OnPauseDownloadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DownloadEntry entry }
+            && entry.Pause())
         {
-            entry.Cancel();
+            ViewModel.LogDownloadEvent(entry, "Download paused.");
         }
-        else
+    }
+
+    private void OnResumeDownloadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DownloadEntry entry }
+            && entry.Resume())
         {
-            ViewModel.RemoveDownload(entry);
+            ViewModel.LogDownloadEvent(entry, "Download resumed.");
         }
+    }
+
+    private void OnMoveDownloadUpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DownloadEntry entry })
+        {
+            ViewModel.MoveQueuedDownload(entry, -1);
+        }
+    }
+
+    private void OnMoveDownloadDownClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DownloadEntry entry })
+        {
+            ViewModel.MoveQueuedDownload(entry, 1);
+        }
+    }
+
+    private async void OnClearHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.HasHistoryToClear)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Clear download history?",
+            Content = "This removes finished, failed, and cancelled cards and their logs. Downloaded files will not be deleted.",
+            PrimaryButtonText = "Clear history",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            ViewModel.ClearCompletedHistory();
+        }
+    }
+
+    private async Task<bool> ConfirmDiskSpaceWarningAsync(string warning)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "Disk space warning",
+            Content = $"{warning}{Environment.NewLine}{Environment.NewLine}Continue anyway?",
+            PrimaryButtonText = "Continue anyway",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private void OnDownloadLogClick(object sender, RoutedEventArgs e)
@@ -435,7 +504,7 @@ public sealed partial class MainPage : Page
             var queued = false;
             try
             {
-                queued = await ViewModel.AddNzbFilesAsync(imports);
+                queued = await ViewModel.AddNzbFilesAsync(imports, ConfirmDiskSpaceWarningAsync);
             }
             finally
             {

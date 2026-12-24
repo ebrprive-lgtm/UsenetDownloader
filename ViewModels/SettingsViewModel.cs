@@ -15,12 +15,14 @@ public partial class SettingsViewModel : ObservableObject
 {
     private static readonly TimeSpan ConnectionTestTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan SettingsSaveDebounce = TimeSpan.FromMilliseconds(400);
-    private readonly SettingsStore _settingsStore = new();
+    private readonly ISettingsStore _settingsStore;
     private readonly Action<ServerSettings> _settingsApplied;
     private readonly Action<string> _logEvent;
     private CancellationTokenSource? _pendingSaveCancellation;
     private Task? _pendingSaveTask;
     private bool _isApplyingSettings;
+    private int _connectionSettingsVersion;
+    private int _connectionTestRunId;
 
     public SettingsForm Form { get; } = new();
 
@@ -57,11 +59,23 @@ public partial class SettingsViewModel : ObservableObject
     public bool? ConnectionTestSucceeded
     {
         get => _connectionTestSucceeded;
-        private set => SetProperty(ref _connectionTestSucceeded, value);
+        private set
+        {
+            if (SetProperty(ref _connectionTestSucceeded, value))
+            {
+                OnPropertyChanged(nameof(HasValidatedServer));
+            }
+        }
     }
 
-    public SettingsViewModel(Action<ServerSettings> settingsApplied, Action<string> logEvent)
+    public bool HasValidatedServer => ConnectionTestSucceeded == true;
+
+    public SettingsViewModel(
+        Action<ServerSettings> settingsApplied,
+        Action<string> logEvent,
+        ISettingsStore settingsStore)
     {
+        _settingsStore = settingsStore;
         _settingsApplied = settingsApplied;
         _logEvent = logEvent;
         Form.PropertyChanged += OnFormPropertyChanged;
@@ -69,6 +83,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        var shouldTestLoadedServer = false;
         try
         {
             var (settings, password, archivePasswords) = await _settingsStore.LoadAsync();
@@ -77,6 +92,7 @@ public partial class SettingsViewModel : ObservableObject
             Form.Password = password;
             Form.ArchivePasswords = archivePasswords;
             _settingsApplied(settings);
+            shouldTestLoadedServer = !string.IsNullOrWhiteSpace(settings.Host);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
@@ -88,6 +104,11 @@ public partial class SettingsViewModel : ObservableObject
         finally
         {
             _isApplyingSettings = false;
+        }
+
+        if (shouldTestLoadedServer)
+        {
+            await TestConnectionAsync();
         }
     }
 
@@ -143,6 +164,7 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task TestConnectionAsync()
     {
+        var testRunId = ++_connectionTestRunId;
         if (!TryBuildSettings(out var settings, out var error))
         {
             _logEvent($"Connection test could not start: {error}");
@@ -150,6 +172,7 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        var testedSettingsVersion = _connectionSettingsVersion;
         _logEvent(
             $"Connection test started (TLS {(settings.UseTls ? "enabled" : "disabled")}; "
             + $"authentication {(string.IsNullOrEmpty(settings.Username) ? "not configured" : "configured")}).");
@@ -160,11 +183,21 @@ public partial class SettingsViewModel : ObservableObject
         {
             var progress = new Progress<string>(message => _logEvent($"Connection test: {message}"));
             await NntpConnection.TestAsync(settings, testPassword, timeout.Token, progress);
+            if (!IsConnectionTestCurrent(testedSettingsVersion, testRunId))
+            {
+                return;
+            }
+
             _logEvent("Connection test succeeded.");
             SetConnectionTestResult("Connection successful.", "Connection successful.", true);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
+            if (!IsConnectionTestCurrent(testedSettingsVersion, testRunId))
+            {
+                return;
+            }
+
             _logEvent($"Connection test timed out after {ConnectionTestTimeout.TotalSeconds:N0} seconds.");
             SetConnectionTestResult(
                 $"Connection test timed out: no response after {ConnectionTestTimeout.TotalSeconds:N0} seconds.",
@@ -177,6 +210,11 @@ public partial class SettingsViewModel : ObservableObject
             or ArgumentException
             or UnauthorizedAccessException)
         {
+            if (!IsConnectionTestCurrent(testedSettingsVersion, testRunId))
+            {
+                return;
+            }
+
             var safeMessage = exception.Message;
             if (!string.IsNullOrEmpty(settings.Host))
             {
@@ -243,6 +281,43 @@ public partial class SettingsViewModel : ObservableObject
             return false;
         }
 
+        if (!int.TryParse(
+                Form.MaxDownloadSpeedKilobytesPerSecond,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var maximumSpeed)
+            || maximumSpeed is < 0 or > 1_000_000)
+        {
+            error = "Maximum download speed must be between 0 (unlimited) and 1000000 KB/s.";
+            return false;
+        }
+
+        if (Form.UseDownloadSchedule)
+        {
+            if (!TimeOnly.TryParseExact(
+                    Form.DownloadScheduleStart,
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var scheduleStart)
+                || !TimeOnly.TryParseExact(
+                    Form.DownloadScheduleEnd,
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var scheduleEnd))
+            {
+                error = "Enter schedule times in 24-hour HH:mm format.";
+                return false;
+            }
+
+            if (scheduleStart == scheduleEnd)
+            {
+                error = "Schedule start and end times must be different.";
+                return false;
+            }
+        }
+
         if (Form.Username.Contains('\r')
             || Form.Username.Contains('\n')
             || Form.Password.Contains('\r')
@@ -270,6 +345,11 @@ public partial class SettingsViewModel : ObservableObject
                 ConnectionsPerDownload = perDownload,
                 MaxServerConnections = serverLimit,
                 MaxSimultaneousDownloads = downloadLimit,
+                MaxDownloadSpeedKilobytesPerSecond = maximumSpeed,
+                UseDownloadSchedule = Form.UseDownloadSchedule,
+                DownloadScheduleStart = Form.DownloadScheduleStart,
+                DownloadScheduleEnd = Form.DownloadScheduleEnd,
+                ShowCompletionNotifications = Form.ShowCompletionNotifications,
                 Par2ExecutablePath = string.IsNullOrWhiteSpace(Form.Par2ExecutablePath)
                     ? "par2.exe"
                     : Form.Par2ExecutablePath.Trim()
@@ -296,8 +376,33 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (!_isApplyingSettings)
         {
+            if (e.PropertyName is nameof(SettingsForm.ServerName)
+                or nameof(SettingsForm.Port)
+                or nameof(SettingsForm.Username)
+                or nameof(SettingsForm.Password)
+                or nameof(SettingsForm.UseTls))
+            {
+                _connectionSettingsVersion++;
+                SetConnectionTestResult(
+                    "Server settings changed. Test the connection again.",
+                    "Downloads can only be queued after the current server settings pass a connection test.",
+                    null);
+            }
+
             ScheduleSettingsSave();
         }
+    }
+
+    private bool IsConnectionTestCurrent(int testedSettingsVersion, int testRunId)
+    {
+        if (testedSettingsVersion == _connectionSettingsVersion
+            && testRunId == _connectionTestRunId)
+        {
+            return true;
+        }
+
+        _logEvent("A stale connection test result was discarded because the server settings changed or a newer test started.");
+        return false;
     }
 
     private void ScheduleSettingsSave()
@@ -350,6 +455,12 @@ public partial class SettingsViewModel : ObservableObject
         Form.ConnectionsPerDownload = settings.ConnectionsPerDownload.ToString(CultureInfo.InvariantCulture);
         Form.MaxServerConnections = settings.MaxServerConnections.ToString(CultureInfo.InvariantCulture);
         Form.SimultaneousDownloads = settings.MaxSimultaneousDownloads.ToString(CultureInfo.InvariantCulture);
+        Form.MaxDownloadSpeedKilobytesPerSecond =
+            settings.MaxDownloadSpeedKilobytesPerSecond.ToString(CultureInfo.InvariantCulture);
+        Form.UseDownloadSchedule = settings.UseDownloadSchedule;
+        Form.DownloadScheduleStart = settings.DownloadScheduleStart;
+        Form.DownloadScheduleEnd = settings.DownloadScheduleEnd;
+        Form.ShowCompletionNotifications = settings.ShowCompletionNotifications;
         Form.Par2ExecutablePath = string.IsNullOrWhiteSpace(settings.Par2ExecutablePath)
             ? "par2.exe"
             : settings.Par2ExecutablePath;

@@ -13,7 +13,10 @@
             <DataTemplate x:Key="LogEntryTemplate">
                 <TextBlock
                     Text="{Binding}"
-                    TextWrapping="Wrap"
+                    TextWrapping="NoWrap"
+                    TextTrimming="CharacterEllipsis"
+                    FontSize="14"
+                    ToolTipService.ToolTip="{Binding}"
                     IsTextSelectionEnabled="True" />
             </DataTemplate>
         </Grid.Resources>
@@ -62,10 +65,20 @@
             <ListView
                 x:Name="LogList"
                 ItemTemplate="{StaticResource LogEntryTemplate}"
+                Padding="0"
                 SelectionMode="None"
                 IsItemClickEnabled="False"
                 ScrollViewer.VerticalScrollBarVisibility="Visible"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
             <TextBlock
                 x:Name="EmptyLogText"
                 HorizontalAlignment="Center"

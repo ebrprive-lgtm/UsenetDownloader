@@ -4,4 +4,5 @@ public sealed record DownloadResult(
     string Summary,
     bool HasWarnings,
     IReadOnlyList<string> OutputPaths,
-    string WarningsText);
+    string WarningsText,
+    int MissingSegmentCount = 0);

@@ -5,7 +5,7 @@ using Windows.Security.Credentials;
 
 namespace UsenetDownloader.Services;
 
-public sealed class SettingsStore
+public sealed class SettingsStore : ISettingsStore
 {
     private const string CredentialResource = "UsenetDownloader";
     private const string ArchivePasswordsResource = "UsenetDownloader.ArchivePasswords";

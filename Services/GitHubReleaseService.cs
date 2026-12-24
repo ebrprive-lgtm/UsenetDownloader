@@ -8,11 +8,21 @@ public sealed class GitHubReleaseService
 {
     private const string LatestReleaseUrl =
         "https://api.github.com/repos/ebrprive-lgtm/UsenetDownloader/releases/latest";
-    private static readonly HttpClient Client = CreateClient();
+    private readonly HttpClient _client;
+
+    public GitHubReleaseService()
+        : this(CreateClient())
+    {
+    }
+
+    internal GitHubReleaseService(HttpClient client)
+    {
+        _client = client;
+    }
 
     public async Task<(Version Version, Uri Url)?> GetNewerReleaseAsync(Version currentVersion)
     {
-        using var response = await Client.GetAsync(
+        using var response = await _client.GetAsync(
             LatestReleaseUrl,
             HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();

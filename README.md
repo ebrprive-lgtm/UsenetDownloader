@@ -18,8 +18,10 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 | --- | --- |
 | Add NZBs | Browse for one or more `.nzb` files, or drag NZB files onto the app. |
 | Import from RAR | Drop a `.rar` archive to queue any `.nzb` entries inside it. Other archive contents are ignored. |
-| Track downloads | Each queued NZB has its own status and progress card; cards and their logs persist between sessions. |
-| Control transfers | Cancel an active download, retry a failed download, open an available output, view its log, or remove a finished card. |
+| Track downloads | Each NZB has a persistent progress card with transfer speed, elapsed time, and estimated time remaining. |
+| Control transfers | Pause or cancel downloads, reorder the queue, retry using saved segments, limit bandwidth, or schedule a local-time download window. |
+| Check disk space | Estimate selected NZB sizes and ask before queueing if the destination may not have enough free space. |
+| Get notified | Show a Windows notification when a download completes or fails, with an action to open the download folder. |
 | Extract downloaded RARs | Try passwords from Settings in order, then open the archive with the default app if none work. |
 | Recover files | Optionally configure `par2.exe` to verify and repair PAR2 sets. |
 
@@ -31,6 +33,7 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 4. Set the connection limits to values supported by your provider.
 5. Select **Test connection**. A successful result appears in green; a failure appears in red. Hover over the result to see the full reason.
 Settings are saved automatically as you edit them. Use **Close** in the top-right corner when you are done.
+The **Add NZB** button stays disabled until the current server settings pass **Test connection**. Changing the server, port, TLS, username, or password requires a new successful test.
 
 Settings use a two-column layout: choose **Usenet server**, **Downloads**, **Archive extraction**, **PAR2 recovery**, or **Logging** from the category list on the left.
 The **Logging** category shows NZB reading, file-phase changes, download outcomes, PAR2 checks, RAR extraction/password-attempt outcomes, and connection-test stages/errors for the current app session. It does not log every article or progress percentage. Password values are never logged. Use **Clear** or **Copy**; the in-memory log keeps up to 500 recent entries. Each download card also has its own persistent log of the latest 200 events; clearing the session log does not clear card logs.
@@ -50,6 +53,9 @@ The illustration below uses made-up values. A common configuration pattern is TL
 | **Threads per download** | Maximum article workers used by one NZB at a time. |
 | **Maximum server connections** | Shared connection ceiling across all active NZB downloads. |
 | **Simultaneous downloads** | Maximum number of NZBs the app processes concurrently. |
+| **Maximum download speed** | Shared bandwidth limit in KB/s; `0` means unlimited. |
+| **Download schedule** | Optional local-time window; overnight windows are supported. No new article requests start outside the window; in-flight requests finish before waiting. |
+| **Desktop notifications** | Show a Windows notification when a download completes or fails. |
 | **PAR2 executable** | Path to `par2.exe`, or leave the default if it is available on `PATH`. |
 
 ### Example settings (fictional)
@@ -110,8 +116,12 @@ Use the connection controls in Settings to balance speed with your provider's li
 1. **Threads per download** controls parallel article retrieval for each NZB.
 2. **Maximum server connections** is the total NNTP connection limit shared by all active NZBs.
 3. **Simultaneous downloads** controls how many NZB jobs run at once.
+4. **Maximum download speed** limits combined traffic across all active downloads; set it to `0` for no limit.
+5. Enable **Only download during this time window** to pause article retrieval outside the specified local-time window. For example, `22:00` to `07:00` is an overnight window.
 
 For example, the fictional values `4` threads, `8` maximum connections, and `2` simultaneous NZBs allow two jobs to share a server-wide limit of eight connections. Provider limits take precedence; reduce these values if your provider rejects or limits connections.
+
+When an NZB declares segment sizes, the app estimates the required space before queueing and asks for confirmation if available space is insufficient or cannot be checked. Completion and failure notifications can be disabled in **Downloads** settings.
 
 ## 5. Use PAR2 repair (optional)
 
@@ -137,3 +147,22 @@ Recovery files are removed only after PAR2 reports successful verification or re
 ## Privacy note
 
 This manual contains no real NNTP server details or personal paths. All example values are fictitious placeholders. Keep provider credentials out of screenshots, support requests, and shared logs.
+
+## Development and tests
+
+The UI-independent models, settings view model, and downloader services are in `UsenetDownloader.Core`. The unit tests target .NET 8 and use temporary files plus loopback NNTP servers; they do not require a real Usenet account.
+
+Build the Windows x64 app and run the tests from the repository root:
+
+```powershell
+dotnet build UsenetDownloader.sln -p:Platform=x64
+dotnet test UsenetDownloader.sln -p:Platform=x64
+```
+
+Collect line-coverage data with:
+
+```powershell
+dotnet test UsenetDownloader.sln -p:Platform=x64 --collect:"XPlat Code Coverage"
+```
+
+Coverage reports are written under `tests\UsenetDownloader.Tests\TestResults`.

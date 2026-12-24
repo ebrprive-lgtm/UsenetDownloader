@@ -23,12 +23,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="12">
+        <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Border
@@ -55,19 +52,23 @@
                         Style="{StaticResource TitleTextBlockStyle}" />
                 </StackPanel>
             </Border>
-            <Button
+            <StackPanel
                 Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="12">
+            <Button
                 MinWidth="140"
                 Height="40"
                 VerticalAlignment="Center"
-                Click="OnBrowseNzbClick">
+                Click="OnBrowseNzbClick"
+                IsEnabled="{x:Bind ViewModel.HasValidatedServer, Mode=OneWay}"
+                ToolTipService.ToolTip="Test a valid Usenet server connection in Settings before adding NZB files">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE8E5;" />
                     <TextBlock Text="Add NZB" />
                 </StackPanel>
             </Button>
             <Button
-                Grid.Column="2"
                 MinWidth="44"
                 MinHeight="44"
                 Padding="10"
@@ -78,7 +79,14 @@
                 <FontIcon Glyph="&#xE8B7;" />
             </Button>
             <Button
-                Grid.Column="3"
+                MinWidth="110"
+                Height="40"
+                VerticalAlignment="Center"
+                Content="Clear history"
+                Click="OnClearHistoryClick"
+                Visibility="{x:Bind ViewModel.HasHistoryToClear, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                ToolTipService.ToolTip="Remove finished download cards and logs without deleting downloaded files" />
+            <Button
                 MinWidth="44"
                 MinHeight="44"
                 Padding="10"
@@ -89,7 +97,6 @@
                 <FontIcon Glyph="&#xE713;" />
             </Button>
             <Button
-                Grid.Column="4"
                 MinWidth="44"
                 MinHeight="44"
                 Padding="10"
@@ -99,6 +106,7 @@
                 AutomationProperties.Name="Close application">
                 <FontIcon Glyph="&#xE8BB;" />
             </Button>
+            </StackPanel>
         </Grid>
 
         <Border
@@ -162,8 +170,12 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
@@ -175,25 +187,61 @@
                                             Text="{Binding Name}"
                                             Style="{StaticResource BodyStrongTextBlockStyle}"
                                             TextTrimming="CharacterEllipsis" />
-                                        <Button
+                                        <Grid
                                             Grid.Column="1"
+                                            Grid.RowSpan="2">
+                                            <Button
+                                                Visibility="{Binding CanPause, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnPauseDownloadClick"
+                                                ToolTipService.ToolTip="Pause download"
+                                                AutomationProperties.Name="Pause download">
+                                                <FontIcon Glyph="&#xE769;" />
+                                            </Button>
+                                            <Button
+                                                Visibility="{Binding CanResume, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnResumeDownloadClick"
+                                                ToolTipService.ToolTip="Resume download"
+                                                AutomationProperties.Name="Resume download">
+                                                <FontIcon Glyph="&#xE768;" />
+                                            </Button>
+                                        </Grid>
+                                        <Button
+                                            Grid.Column="2"
                                             Grid.RowSpan="2"
-                                            Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Visibility="{Binding CanRetry, Converter={StaticResource BooleanToVisibilityConverter}}"
                                             IsEnabled="{Binding CanRetry}"
                                             Click="OnRetryDownloadClick"
-                                            ToolTipService.ToolTip="Retry failed download"
-                                            AutomationProperties.Name="Retry failed download">
+                                            ToolTipService.ToolTip="Retry download using saved segments"
+                                            AutomationProperties.Name="Retry download">
                                             <FontIcon Glyph="&#xE72C;" />
                                         </Button>
                                         <Button
-                                            Grid.Column="2"
+                                            Grid.Column="3"
+                                            Grid.RowSpan="2"
+                                            Visibility="{Binding CanReorder, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Click="OnMoveDownloadUpClick"
+                                            ToolTipService.ToolTip="Move up in queue"
+                                            AutomationProperties.Name="Move download up">
+                                            <FontIcon Glyph="&#xE70E;" />
+                                        </Button>
+                                        <Button
+                                            Grid.Column="4"
+                                            Grid.RowSpan="2"
+                                            Visibility="{Binding CanReorder, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Click="OnMoveDownloadDownClick"
+                                            ToolTipService.ToolTip="Move down in queue"
+                                            AutomationProperties.Name="Move download down">
+                                            <FontIcon Glyph="&#xE70D;" />
+                                        </Button>
+                                        <Button
+                                            Grid.Column="5"
                                             Grid.RowSpan="2"
                                             Content="Log"
                                             Click="OnDownloadLogClick"
                                             ToolTipService.ToolTip="View this download's log"
                                             AutomationProperties.Name="View download log" />
                                         <Button
-                                            Grid.Column="3"
+                                            Grid.Column="6"
                                             Grid.RowSpan="2"
                                             IsEnabled="{Binding CanRun}"
                                             Click="OnRunDownloadClick"
@@ -202,7 +250,7 @@
                                             <FontIcon Glyph="&#xE768;" />
                                         </Button>
                                         <Button
-                                            Grid.Column="4"
+                                            Grid.Column="7"
                                             Grid.RowSpan="2"
                                             Click="OnRemoveDownloadClick"
                                             ToolTipService.ToolTip="Cancel active download or remove completed item"
@@ -211,24 +259,31 @@
                                         </Button>
                                         <TextBlock
                                             Grid.Row="1"
-                                            Text="{Binding Status}"
+                                            Text="{Binding DisplayStatus}"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <ProgressBar
                                             Grid.Row="2"
-                                            Grid.ColumnSpan="5"
+                                            Grid.ColumnSpan="8"
                                             Minimum="0"
                                             Maximum="100"
                                             Value="{Binding Progress}" />
                                         <TextBlock
                                             Grid.Row="3"
-                                            Grid.ColumnSpan="5"
+                                            Grid.ColumnSpan="8"
                                             Text="{Binding ProgressText}"
                                             ToolTipService.ToolTip="{Binding ProgressText}"
                                             Style="{StaticResource CaptionTextBlockStyle}"
                                             TextTrimming="CharacterEllipsis" />
                                         <TextBlock
                                             Grid.Row="4"
-                                            Grid.ColumnSpan="5"
+                                            Grid.ColumnSpan="8"
+                                            Text="{Binding MetricsText}"
+                                            Visibility="{Binding HasMetrics, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            FontSize="12" />
+                                        <TextBlock
+                                            Grid.Row="5"
+                                            Grid.ColumnSpan="8"
                                             Text="{Binding WarningsText}"
                                             ToolTipService.ToolTip="{Binding WarningsText}"
                                             Visibility="{Binding HasWarnings, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -236,8 +291,8 @@
                                             FontSize="12"
                                             TextWrapping="Wrap" />
                                         <TextBlock
-                                            Grid.Row="5"
-                                            Grid.ColumnSpan="5"
+                                            Grid.Row="6"
+                                            Grid.ColumnSpan="8"
                                             Text="{Binding FailureDetails}"
                                             Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}"
                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
@@ -252,30 +307,33 @@
                 <StackPanel
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
+                    MaxWidth="640"
                     Spacing="8"
                     AllowDrop="True"
                     DragOver="OnDragOver"
                     Drop="OnDrop"
                     Visibility="{x:Bind ViewModel.HasDownloads, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}">
                     <TextBlock
-                        Text="No downloads queued"
+                        Text="Setting Missing : Valid Usenet server"
                         Style="{StaticResource SubtitleTextBlockStyle}"
-                        HorizontalTextAlignment="Center" />
+                        Foreground="#FFC42B1C"
+                        HorizontalTextAlignment="Center"
+                        Visibility="{x:Bind ViewModel.IsEmptyQueueServerInvalid, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.EmptyQueueHeader, Mode=OneWay}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        HorizontalTextAlignment="Center"
+                        Visibility="{x:Bind ViewModel.HasValidatedServer, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.EmptyQueueInstructions, Mode=OneWay}"
                         Style="{StaticResource BodyTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         HorizontalTextAlignment="Center" />
-                    <TextBlock
-                        Text="{x:Bind ViewModel.MissingSettingsMessage, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.HasMissingSettings, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        HorizontalTextAlignment="Center"
-                        TextWrapping="Wrap" />
                     <Button
                         Content="Open Settings"
+                        HorizontalAlignment="Center"
                         Click="OnSettingsClick"
-                        Visibility="{x:Bind ViewModel.HasMissingSettings, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        Visibility="{x:Bind ViewModel.ShouldShowEmptyQueueSettingsButton, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
             </Grid>
         </Grid>

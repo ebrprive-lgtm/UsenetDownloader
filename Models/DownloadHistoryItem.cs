@@ -10,4 +10,8 @@ public sealed record DownloadHistoryItem(
     string FailureDetails,
     string WarningsText,
     string[] OutputPaths,
-    string[] LogEntries);
+    string[] LogEntries,
+    Guid Id = default,
+    string? ResumeDirectory = null,
+    int RetryableSegmentCount = 0,
+    string MetricsText = "");

@@ -62,6 +62,37 @@
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="tests\UsenetDownloader.Tests\**\*.cs" />
+    <Compile Remove="UsenetDownloader.Core\**\*.cs" />
+    <Compile Remove="Models\**\*.cs" />
+    <Compile Remove="Services\ConcurrencyLimiter.cs" />
+    <Compile Remove="Services\BandwidthThrottle.cs" />
+    <Compile Remove="Services\DiskSpacePreflightService.cs" />
+    <Compile Remove="Services\DownloadHistoryStore.cs" />
+    <Compile Remove="Services\DownloadSchedule.cs" />
+    <Compile Remove="Services\GitHubReleaseService.cs" />
+    <Compile Remove="Services\ISettingsStore.cs" />
+    <Compile Remove="Services\NntpArticleUnavailableException.cs" />
+    <Compile Remove="Services\NntpConnection.cs" />
+    <Compile Remove="Services\NntpTransientFailureException.cs" />
+    <Compile Remove="Services\NzbArchiveImportService.cs" />
+    <Compile Remove="Services\NzbDownloadService.cs" />
+    <Compile Remove="Services\NzbParser.cs" />
+    <Compile Remove="Services\Par2ExecutableResolver.cs" />
+    <Compile Remove="Services\Par2ProcessRunner.cs" />
+    <Compile Remove="Services\Par2RecoveryFileCleaner.cs" />
+    <Compile Remove="Services\Par2RecoveryService.cs" />
+    <Compile Remove="Services\RarExtractionService.cs" />
+    <Compile Remove="Services\YencDecoder.cs" />
+    <Compile Remove="ViewModels\SettingsForm.cs" />
+    <Compile Remove="ViewModels\SettingsViewModel.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="UsenetDownloader.Core\UsenetDownloader.Core.csproj" />
+  </ItemGroup>
+
   <!--
     Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
     Explorer "Package and Publish" context menu entry to be enabled for this project even if

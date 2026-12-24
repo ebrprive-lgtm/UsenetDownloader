@@ -21,9 +21,14 @@ public static class NntpConnection
         ServerSettings settings,
         string password,
         string messageId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        BandwidthThrottle? bandwidthThrottle = null)
     {
-        await using var session = await ConnectAsync(settings, password, cancellationToken);
+        await using var session = await ConnectAsync(
+            settings,
+            password,
+            cancellationToken,
+            bandwidthThrottle: bandwidthThrottle);
         var response = await session.SendCommandAsync($"ARTICLE {messageId}", cancellationToken);
         if (!response.StartsWith("220", StringComparison.Ordinal))
         {
@@ -34,7 +39,14 @@ public static class NntpConnection
                     $"The server does not have article {messageId}: {response}");
             }
 
-            throw new IOException($"The server rejected article {messageId}: {response}");
+            if (IsTemporaryResponse(response))
+            {
+                throw new NntpTransientFailureException(
+                    $"The server temporarily rejected article {messageId}: {response}");
+            }
+
+            throw new NntpPermanentFailureException(
+                $"The server rejected article {messageId}: {response}");
         }
 
         var lines = new List<string>();
@@ -57,7 +69,8 @@ public static class NntpConnection
         ServerSettings settings,
         string password,
         CancellationToken cancellationToken,
-        IProgress<string>? progress = null)
+        IProgress<string>? progress = null,
+        BandwidthThrottle? bandwidthThrottle = null)
     {
         if (string.IsNullOrWhiteSpace(settings.Host)
             || settings.Host.Contains('\r')
@@ -99,13 +112,24 @@ public static class NntpConnection
                 progress?.Report("TLS is disabled.");
             }
 
+            if (bandwidthThrottle is { KilobytesPerSecond: > 0 })
+            {
+                stream = new BandwidthThrottledStream(stream, bandwidthThrottle);
+            }
+
             session = new NntpSession(client, stream);
             progress?.Report("Waiting for the NNTP server greeting.");
             var greeting = await session.ReadLineAsync(cancellationToken);
             if (greeting is null || (!greeting.StartsWith("200", StringComparison.Ordinal)
                 && !greeting.StartsWith("201", StringComparison.Ordinal)))
             {
-                throw new IOException($"The server did not accept the connection: {greeting ?? "No greeting received."}");
+                var message = $"The server did not accept the connection: {greeting ?? "No greeting received."}";
+                if (greeting is null || IsTemporaryResponse(greeting))
+                {
+                    throw new NntpTransientFailureException(message);
+                }
+
+                throw new NntpPermanentFailureException(message);
             }
 
             progress?.Report("NNTP server greeting accepted.");
@@ -151,6 +175,9 @@ public static class NntpConnection
             }
         }
     }
+
+    private static bool IsTemporaryResponse(string response) =>
+        response.Length >= 1 && response[0] == '4';
 
     private sealed class NntpSession(TcpClient client, Stream stream) : IAsyncDisposable
     {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace UsenetDownloader.Models;
@@ -7,20 +8,37 @@ public partial class DownloadEntry : ObservableObject
 {
     private const int MaximumLogEntries = 200;
     private const int MaximumLogEntryLength = 500;
-    private readonly CancellationTokenSource _cancellation = new();
+    private CancellationTokenSource _cancellation = new();
+    private readonly object _pauseLock = new();
+    private TaskCompletionSource? _resumeSignal;
+    private DateTimeOffset? _downloadStartedAt;
+    private long _attemptTransferredBytes;
+    private long? _remainingBytesEstimate;
+    private int _retryableSegmentCount;
 
-    public DownloadEntry(string name, string sourcePath, string? temporaryDirectory = null)
+    public DownloadEntry(
+        string name,
+        string sourcePath,
+        string? temporaryDirectory = null,
+        Guid? id = null,
+        string? resumeDirectory = null)
     {
         Name = name;
         SourcePath = sourcePath;
         TemporaryDirectory = temporaryDirectory;
+        Id = id is { } restoredId && restoredId != Guid.Empty ? restoredId : Guid.NewGuid();
+        ResumeDirectory = resumeDirectory;
     }
+
+    public Guid Id { get; }
 
     public string Name { get; }
 
     public string SourcePath { get; }
 
     public string? TemporaryDirectory { get; }
+
+    public string? ResumeDirectory { get; private set; }
 
     public ObservableCollection<string> LogEntries { get; } = [];
 
@@ -44,6 +62,10 @@ public partial class DownloadEntry : ObservableObject
                 OnPropertyChanged(nameof(HasFailed));
                 OnPropertyChanged(nameof(IsCancelled));
                 OnPropertyChanged(nameof(CanRetry));
+                OnPropertyChanged(nameof(CanPause));
+                OnPropertyChanged(nameof(CanResume));
+                OnPropertyChanged(nameof(CanReorder));
+                OnPropertyChanged(nameof(DisplayStatus));
             }
         }
     }
@@ -96,13 +118,61 @@ public partial class DownloadEntry : ObservableObject
 
     public bool IsCancelled => Status == "Cancelled";
 
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_pauseLock)
+            {
+                return _resumeSignal is not null;
+            }
+        }
+    }
+
+    public bool CanPause => Status == "Downloading" && !IsPaused;
+
+    public bool CanResume => Status == "Downloading" && IsPaused;
+
+    public bool CanReorder => Status == "Queued";
+
+    public string DisplayStatus => IsPaused ? "Paused" : Status;
+
     public bool HasWarnings => !string.IsNullOrWhiteSpace(WarningsText);
+
+    public int RetryableSegmentCount
+    {
+        get => _retryableSegmentCount;
+        set
+        {
+            if (SetProperty(ref _retryableSegmentCount, Math.Max(0, value)))
+            {
+                OnPropertyChanged(nameof(CanRetry));
+            }
+        }
+    }
+
+    private string _metricsText = "";
+    public string MetricsText
+    {
+        get => _metricsText;
+        private set
+        {
+            if (SetProperty(ref _metricsText, value))
+            {
+                OnPropertyChanged(nameof(HasMetrics));
+            }
+        }
+    }
+
+    public bool HasMetrics => !string.IsNullOrWhiteSpace(MetricsText);
 
     private bool _isRetryReady;
     private bool _isRetryStarting;
 
     public bool CanRetry =>
-        HasFailed && _isRetryReady && !_isRetryStarting && !_cancellation.IsCancellationRequested;
+        (HasFailed || IsCancelled || RetryableSegmentCount > 0)
+        && _isRetryReady
+        && !_isRetryStarting;
 
     public bool CanRun => GetRunnableOutputPath() is not null;
 
@@ -130,8 +200,18 @@ public partial class DownloadEntry : ObservableObject
 
     internal int BeginDownloadAttempt()
     {
+        if (_cancellation.IsCancellationRequested)
+        {
+            _cancellation.Dispose();
+            _cancellation = new CancellationTokenSource();
+        }
+
         _isRetryReady = false;
         _isRetryStarting = false;
+        _downloadStartedAt = DateTimeOffset.Now;
+        _attemptTransferredBytes = 0;
+        _remainingBytesEstimate = null;
+        MetricsText = "";
         OnPropertyChanged(nameof(CanRetry));
         return ++_downloadAttempt;
     }
@@ -140,6 +220,16 @@ public partial class DownloadEntry : ObservableObject
 
     internal void CompleteDownloadAttempt()
     {
+        if (IsPaused)
+        {
+            Resume();
+        }
+
+        if (_downloadStartedAt is { } startedAt)
+        {
+            RefreshMetricsText(DateTimeOffset.Now - startedAt, isFinal: true);
+        }
+
         _isRetryReady = true;
         OnPropertyChanged(nameof(CanRetry));
     }
@@ -160,7 +250,12 @@ public partial class DownloadEntry : ObservableObject
             : !knownStatus
                 ? $"The saved status '{history.Status}' was not recognized. Retry this download to continue."
                 : history.FailureDetails ?? "";
-        var entry = new DownloadEntry(history.Name, history.SourcePath, history.TemporaryDirectory)
+        var entry = new DownloadEntry(
+            history.Name,
+            history.SourcePath,
+            history.TemporaryDirectory,
+            history.Id,
+            history.ResumeDirectory)
         {
             Progress = double.IsFinite(history.Progress)
                 ? Math.Clamp(history.Progress, 0, 100)
@@ -168,7 +263,9 @@ public partial class DownloadEntry : ObservableObject
             ProgressText = history.ProgressText ?? "Restored from history",
             FailureDetails = failureDetails,
             WarningsText = history.WarningsText ?? "",
-            OutputPaths = history.OutputPaths ?? []
+            OutputPaths = history.OutputPaths ?? [],
+            RetryableSegmentCount = history.RetryableSegmentCount,
+            MetricsText = history.MetricsText ?? ""
         };
 
         foreach (var logEntry in history.LogEntries ?? [])
@@ -182,7 +279,7 @@ public partial class DownloadEntry : ObservableObject
         }
 
         entry.Status = status;
-        if (entry.HasFailed)
+        if (entry.HasFailed || entry.IsCancelled || entry.RetryableSegmentCount > 0)
         {
             entry._isRetryReady = true;
             entry.OnPropertyChanged(nameof(CanRetry));
@@ -201,7 +298,11 @@ public partial class DownloadEntry : ObservableObject
         FailureDetails,
         WarningsText,
         OutputPaths.ToArray(),
-        LogEntries.ToArray());
+        LogEntries.ToArray(),
+        Id,
+        ResumeDirectory,
+        RetryableSegmentCount,
+        MetricsText);
 
     public void AddLog(string message)
     {
@@ -230,10 +331,193 @@ public partial class DownloadEntry : ObservableObject
     {
         FailureDetails = "";
         WarningsText = "";
-        OutputPaths = Array.Empty<string>();
+        RetryableSegmentCount = 0;
         Progress = 0;
         ProgressText = "Retrying download";
+        _downloadStartedAt = null;
+        _attemptTransferredBytes = 0;
+        _remainingBytesEstimate = null;
+        MetricsText = "";
         Status = "Queued";
+    }
+
+    public string EnsureResumeDirectory(string downloadDirectory)
+    {
+        if (IsValidResumeDirectory(ResumeDirectory))
+        {
+            return ResumeDirectory!;
+        }
+
+        ResumeDirectory = Path.Combine(
+            Path.GetFullPath(downloadDirectory),
+            ".usenet-resume",
+            Id.ToString("N"));
+        OnPropertyChanged(nameof(ResumeDirectory));
+        return ResumeDirectory;
+    }
+
+    public bool IsValidResumeDirectory(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            return string.Equals(
+                    Path.GetFileName(fullPath),
+                    Id.ToString("N"),
+                    StringComparison.OrdinalIgnoreCase)
+                && string.Equals(
+                    Path.GetFileName(Path.GetDirectoryName(fullPath)),
+                    ".usenet-resume",
+                    StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or NotSupportedException
+            or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    internal void UpdateTransferMetrics(long transferredBytes, long? remainingBytesEstimate)
+    {
+        _attemptTransferredBytes = Math.Max(0, transferredBytes);
+        _remainingBytesEstimate = remainingBytesEstimate is >= 0
+            ? remainingBytesEstimate
+            : null;
+
+        if (_downloadStartedAt is { } startedAt)
+        {
+            RefreshMetricsText(DateTimeOffset.Now - startedAt, isFinal: false);
+        }
+    }
+
+    public bool Pause()
+    {
+        lock (_pauseLock)
+        {
+            if (Status != "Downloading" || _resumeSignal is not null)
+            {
+                return false;
+            }
+
+            _resumeSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        OnPropertyChanged(nameof(IsPaused));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(CanResume));
+        OnPropertyChanged(nameof(DisplayStatus));
+        if (_downloadStartedAt is { } startedAt)
+        {
+            RefreshMetricsText(DateTimeOffset.Now - startedAt, isFinal: false);
+        }
+
+        return true;
+    }
+
+    public bool Resume()
+    {
+        TaskCompletionSource? resumeSignal;
+        lock (_pauseLock)
+        {
+            resumeSignal = _resumeSignal;
+            if (resumeSignal is null)
+            {
+                return false;
+            }
+
+            _resumeSignal = null;
+        }
+
+        resumeSignal.TrySetResult();
+        OnPropertyChanged(nameof(IsPaused));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(CanResume));
+        OnPropertyChanged(nameof(DisplayStatus));
+        if (_downloadStartedAt is { } startedAt)
+        {
+            RefreshMetricsText(DateTimeOffset.Now - startedAt, isFinal: false);
+        }
+
+        return true;
+    }
+
+    internal Task WaitWhilePausedAsync(CancellationToken cancellationToken)
+    {
+        Task? resumeTask;
+        lock (_pauseLock)
+        {
+            resumeTask = _resumeSignal?.Task;
+        }
+
+        return resumeTask is null
+            ? Task.CompletedTask
+            : resumeTask.WaitAsync(cancellationToken);
+    }
+
+    private void RefreshMetricsText(TimeSpan elapsed, bool isFinal)
+    {
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        var elapsedText = FormatDuration(elapsed);
+        var speed = elapsed.TotalSeconds <= 0
+            ? 0
+            : _attemptTransferredBytes / elapsed.TotalSeconds;
+        var pausedPrefix = IsPaused ? "Paused | " : "";
+        if (isFinal)
+        {
+            MetricsText = speed > 0
+                ? $"{pausedPrefix}Average {FormatSpeed(speed)} | Elapsed {elapsedText}"
+                : $"{pausedPrefix}Elapsed {elapsedText}";
+            return;
+        }
+
+        if (speed <= 0)
+        {
+            MetricsText = $"{pausedPrefix}Elapsed {elapsedText} | Estimating speed";
+            return;
+        }
+
+        var etaText = "";
+        if (_remainingBytesEstimate is > 0)
+        {
+            var etaSeconds = Math.Min(
+                TimeSpan.MaxValue.TotalSeconds,
+                _remainingBytesEstimate.Value / speed);
+            etaText = $" | ETA ~{FormatDuration(TimeSpan.FromSeconds(etaSeconds))}";
+        }
+
+        MetricsText = $"{pausedPrefix}{FormatSpeed(speed)} | Elapsed {elapsedText}{etaText}";
+    }
+
+    private static string FormatSpeed(double bytesPerSecond)
+    {
+        string[] units = ["B/s", "KB/s", "MB/s", "GB/s"];
+        var value = Math.Max(0, bytesPerSecond);
+        var unitIndex = 0;
+        while (value >= 1024 && unitIndex < units.Length - 1)
+        {
+            value /= 1024;
+            unitIndex++;
+        }
+
+        return $"{value.ToString("0.0", CultureInfo.CurrentCulture)} {units[unitIndex]}";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        var totalHours = (int)Math.Min(int.MaxValue, Math.Floor(duration.TotalHours));
+        return totalHours > 0
+            ? $"{totalHours:00}:{duration.Minutes:00}:{duration.Seconds:00}"
+            : $"{duration.Minutes:00}:{duration.Seconds:00}";
     }
 
     public string? GetRunnableOutputPath() =>

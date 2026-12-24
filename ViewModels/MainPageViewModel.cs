@@ -23,6 +23,7 @@ public partial class MainPageViewModel : ObservableObject
 
     public ObservableCollection<DownloadEntry> Downloads { get; } = [];
     public bool HasDownloads => Downloads.Count > 0;
+    public bool HasHistoryToClear => Downloads.Any(download => !download.IsActive);
     public ObservableCollection<string> LogEntries { get; } = [];
     public bool HasLogEntries => LogEntries.Count > 0;
     public string AppVersion { get; } = $"v{CurrentVersion}";
@@ -86,32 +87,47 @@ public partial class MainPageViewModel : ObservableObject
 
     public bool HasMissingSettings => GetMissingSettings().Count > 0;
 
+    public bool HasValidatedServer => Settings.HasValidatedServer;
+
+    public bool IsEmptyQueueServerInvalid => !HasValidatedServer;
+
+    public string EmptyQueueHeader => HasValidatedServer
+        ? "No downloads queued"
+        : "Setting Missing : Valid Usenet server";
+
+    public bool ShouldShowEmptyQueueSettingsButton => !HasValidatedServer || HasMissingSettings;
+
     public string EmptyQueueInstructions
     {
         get
         {
-            var instructions = new List<string>();
-            if (string.IsNullOrWhiteSpace(Settings.Form.ServerName))
+            var par2Unavailable = !Par2RecoveryService.IsExecutableAvailable(Settings.Form.Par2ExecutablePath);
+            if (!HasValidatedServer)
             {
-                instructions.Add("Configure a Usenet server in Settings before adding NZB files.");
+                var instructions = Settings.ConnectionTestSucceeded == false
+                    ? "Connection failed. Fix the server settings and test again before adding NZBs."
+                    : "Test a Usenet server in Settings before adding NZBs.";
+                return par2Unavailable
+                    ? $"{instructions}{Environment.NewLine}PAR2 repair is unavailable until you configure par2.exe."
+                    : instructions;
             }
 
-            if (!Par2RecoveryService.IsExecutableAvailable(Settings.Form.Par2ExecutablePath))
+            if (par2Unavailable)
             {
-                instructions.Add("PAR2 repair is unavailable until you configure par2.exe; NZB downloads can still be added.");
+                return "PAR2 repair is unavailable until you configure par2.exe; downloads can still be added.";
             }
 
-            return instructions.Count == 0
-                ? "Drop NZB files here, or choose Add NZB to browse."
-                : string.Join(" ", instructions);
+            return "Drop NZB files here, or choose Add NZB to browse.";
         }
     }
 
     public MainPageViewModel()
     {
         Settings = new SettingsViewModel(
-            settings => _downloadService.UpdateLimits(settings),
-            LogEvent);
+            ApplySettings,
+            LogEvent,
+            new SettingsStore());
+        Settings.PropertyChanged += OnSettingsViewModelPropertyChanged;
         Settings.Form.PropertyChanged += OnSettingsFormPropertyChanged;
         Downloads.CollectionChanged += OnDownloadsCollectionChanged;
         LogEntries.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasLogEntries));
@@ -179,6 +195,7 @@ public partial class MainPageViewModel : ObservableObject
     private void OnDownloadsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         OnPropertyChanged(nameof(HasDownloads));
+        OnPropertyChanged(nameof(HasHistoryToClear));
         if (e.OldItems is not null)
         {
             foreach (var entry in e.OldItems.OfType<DownloadEntry>())
@@ -200,8 +217,11 @@ public partial class MainPageViewModel : ObservableObject
         MarkDownloadHistoryDirty();
     }
 
-    private void OnDownloadEntryPropertyChanged(object? sender, PropertyChangedEventArgs e) =>
+    private void OnDownloadEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasHistoryToClear));
         MarkDownloadHistoryDirty();
+    }
 
     private void OnDownloadLogEntriesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         MarkDownloadHistoryDirty();
@@ -262,6 +282,19 @@ public partial class MainPageViewModel : ObservableObject
             OnPropertyChanged(nameof(MissingSettingsMessage));
             OnPropertyChanged(nameof(HasMissingSettings));
             OnPropertyChanged(nameof(EmptyQueueInstructions));
+            OnPropertyChanged(nameof(ShouldShowEmptyQueueSettingsButton));
+        }
+    }
+
+    private void OnSettingsViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.HasValidatedServer))
+        {
+            OnPropertyChanged(nameof(HasValidatedServer));
+            OnPropertyChanged(nameof(IsEmptyQueueServerInvalid));
+            OnPropertyChanged(nameof(EmptyQueueHeader));
+            OnPropertyChanged(nameof(EmptyQueueInstructions));
+            OnPropertyChanged(nameof(ShouldShowEmptyQueueSettingsButton));
         }
     }
 

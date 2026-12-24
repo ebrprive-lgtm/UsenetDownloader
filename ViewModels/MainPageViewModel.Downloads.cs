@@ -10,8 +10,27 @@ namespace UsenetDownloader.ViewModels;
 public partial class MainPageViewModel
 {
     private readonly Par2RecoveryService _par2RecoveryService = new();
+    private readonly DiskSpacePreflightService _diskSpacePreflightService = new();
+    private readonly WindowsNotificationService _notificationService = new();
     private readonly SemaphoreSlim _downloadRecoveryGate = new(1, 1);
     private readonly HashSet<string> _pendingNzbPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<DownloadEntry, QueuedDownload> _queuedDownloadJobs = [];
+    private int _activeDownloadCount;
+    private int _maximumSimultaneousDownloads = 2;
+
+    private sealed record QueuedDownload(
+        string Path,
+        ServerSettings Settings,
+        string Password,
+        bool IsRetry);
+
+    private void ApplySettings(ServerSettings settings)
+    {
+        _downloadService.UpdateLimits(settings);
+        _maximumSimultaneousDownloads = settings.MaxSimultaneousDownloads;
+        StartQueuedDownloads();
+    }
+
     public void NotifyAddNzbAttempt() => MainStatus = GetAddNzbNotice();
 
     public bool IsNzbAlreadyQueued(string path)
@@ -24,17 +43,78 @@ public partial class MainPageViewModel
 
     public void RemoveDownload(DownloadEntry entry)
     {
+        if (entry.IsActive)
+        {
+            return;
+        }
+
         if (Downloads.Remove(entry))
         {
             CleanupStagingDirectory(entry.TemporaryDirectory, entry);
+            CleanupResumeDirectory(entry);
         }
     }
 
-    public Task<bool> AddNzbFilesAsync(IEnumerable<string> paths) =>
-        AddNzbFilesAsync(paths.Select(path =>
-            new NzbImportFile(path, Path.GetFileName(path), TemporaryDirectory: null)));
+    public void CancelOrRemoveDownload(DownloadEntry entry)
+    {
+        if (entry.Status == "Queued" && _queuedDownloadJobs.Remove(entry))
+        {
+            entry.Cancel();
+            entry.Status = "Cancelled";
+            entry.ProgressText = "Cancelled before the download started";
+            LogDownloadEvent(entry, "Download cancelled while waiting in the queue.");
+            entry.CompleteDownloadAttempt();
+            StartQueuedDownloads();
+            return;
+        }
 
-    public async Task<bool> AddNzbFilesAsync(IEnumerable<NzbImportFile> imports)
+        if (entry.IsActive)
+        {
+            entry.Cancel();
+            return;
+        }
+
+        RemoveDownload(entry);
+    }
+
+    public void MoveQueuedDownload(DownloadEntry entry, int offset)
+    {
+        if (!entry.CanReorder || !Downloads.Contains(entry))
+        {
+            return;
+        }
+
+        var queuedEntries = Downloads.Where(download => download.CanReorder).ToList();
+        var currentIndex = queuedEntries.IndexOf(entry);
+        var targetIndex = currentIndex + offset;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= queuedEntries.Count)
+        {
+            return;
+        }
+
+        var targetEntry = queuedEntries[targetIndex];
+        Downloads.Move(Downloads.IndexOf(entry), Downloads.IndexOf(targetEntry));
+        LogDownloadEvent(entry, offset < 0 ? "Moved up in the download queue." : "Moved down in the download queue.");
+    }
+
+    public void ClearCompletedHistory()
+    {
+        foreach (var entry in Downloads.Where(download => !download.IsActive).ToArray())
+        {
+            RemoveDownload(entry);
+        }
+    }
+
+    public Task<bool> AddNzbFilesAsync(
+        IEnumerable<string> paths,
+        Func<string, Task<bool>>? confirmDiskSpaceWarning = null) =>
+        AddNzbFilesAsync(paths.Select(path =>
+            new NzbImportFile(path, Path.GetFileName(path), TemporaryDirectory: null)),
+            confirmDiskSpaceWarning);
+
+    public async Task<bool> AddNzbFilesAsync(
+        IEnumerable<NzbImportFile> imports,
+        Func<string, Task<bool>>? confirmDiskSpaceWarning = null)
     {
         var files = imports.ToArray();
         if (files.Length == 0)
@@ -97,6 +177,12 @@ public partial class MainPageViewModel
             return false;
         }
 
+        if (!Settings.HasValidatedServer)
+        {
+            MainStatus = GetAddNzbNotice();
+            return false;
+        }
+
         if (!Settings.TryBuildSettings(out var settings, out var error))
         {
             Settings.ReportStatus(error);
@@ -113,6 +199,19 @@ public partial class MainPageViewModel
 
         try
         {
+            var diskSpaceWarning = await _diskSpacePreflightService.CheckAsync(
+                acceptedFiles.Select(file => file.File.Path),
+                settings.DownloadPath);
+            if (diskSpaceWarning is not null)
+            {
+                if (confirmDiskSpaceWarning is null
+                    || !await confirmDiskSpaceWarning(diskSpaceWarning.Warning))
+                {
+                    MainStatus = $"Downloads were not queued. {diskSpaceWarning.Warning}";
+                    return false;
+                }
+            }
+
             Directory.CreateDirectory(settings.DownloadPath);
             if (!await Settings.SaveSettingsAsync(settings))
             {
@@ -130,6 +229,7 @@ public partial class MainPageViewModel
                 foreach (var (file, sourcePath) in acceptedFiles)
                 {
                     var entry = new DownloadEntry(file.DisplayName, sourcePath, file.TemporaryDirectory);
+                    entry.EnsureResumeDirectory(settings.DownloadPath);
                     queuedDownloads.Add((
                         file.Path,
                         file.DisplayName,
@@ -144,16 +244,24 @@ public partial class MainPageViewModel
                 foreach (var download in queuedDownloads)
                 {
                     LogDownloadEvent(download.Entry, "Added to the download queue.");
-                    download.Entry.Status = "Downloading";
-                    var attempt = download.Entry.BeginDownloadAttempt();
-                    _ = RunDownloadAsync(
-                        download.Path,
-                        settings,
-                        Settings.Form.Password,
+                    if (diskSpaceWarning is not null)
+                    {
+                        LogDownloadEvent(
+                            download.Entry,
+                            $"Disk-space warning accepted: {diskSpaceWarning.Warning}");
+                    }
+
+                    download.Entry.ProgressText = "Waiting for an available download slot";
+                    _queuedDownloadJobs.Add(
                         download.Entry,
-                        CreateDownloadProgress(download.Entry, attempt),
-                        download.Entry.TemporaryDirectory);
+                        new QueuedDownload(
+                            download.Path,
+                            settings,
+                            Settings.Form.Password,
+                            IsRetry: false));
                 }
+
+                StartQueuedDownloads();
             }
             finally
             {
@@ -165,6 +273,11 @@ public partial class MainPageViewModel
             if (!string.IsNullOrWhiteSpace(addNotice))
             {
                 statusMessages.Add(addNotice);
+            }
+
+            if (diskSpaceWarning is not null)
+            {
+                statusMessages.Add($"Warning: {diskSpaceWarning.Warning} Continuing as requested.");
             }
 
             if (duplicateNames.Count > 0)
@@ -185,6 +298,8 @@ public partial class MainPageViewModel
             or UnauthorizedAccessException
             or ArgumentException
             or NotSupportedException
+            or InvalidDataException
+            or XmlException
             or COMException)
         {
             Settings.ReportStatus($"Could not start the download: {exception.Message}");
@@ -212,6 +327,17 @@ public partial class MainPageViewModel
             entry.SetFailureDetails("Retry could not start because the source NZB file is no longer available. Add it again to retry.");
             entry.CancelRetryPreparation();
             LogDownloadEvent(entry, "Retry could not start because the source NZB is unavailable.");
+            return;
+        }
+
+        if (!Settings.HasValidatedServer)
+        {
+            var message = GetAddNzbNotice();
+            MainStatus = message;
+            Settings.ReportStatus(message);
+            entry.SetFailureDetails($"Retry could not start: {message}");
+            entry.CancelRetryPreparation();
+            LogDownloadEvent(entry, $"Retry could not start: {message}");
             return;
         }
 
@@ -248,17 +374,64 @@ public partial class MainPageViewModel
             return;
         }
 
+        if (!Downloads.Contains(entry))
+        {
+            entry.CancelRetryPreparation();
+            return;
+        }
+
+        entry.EnsureResumeDirectory(settings.DownloadPath);
         entry.ResetForRetry();
-        entry.Status = "Downloading";
-        var attempt = entry.BeginDownloadAttempt();
-        _ = RunDownloadAsync(
+        entry.ProgressText = "Waiting for an available download slot";
+        _queuedDownloadJobs[entry] = new QueuedDownload(
             entry.SourcePath,
             settings,
             Settings.Form.Password,
-            entry,
-            CreateDownloadProgress(entry, attempt),
-            entry.TemporaryDirectory,
-            isRetry: true);
+            IsRetry: true);
+        StartQueuedDownloads();
+    }
+
+    private void StartQueuedDownloads()
+    {
+        while (_activeDownloadCount < _maximumSimultaneousDownloads)
+        {
+            var entry = Downloads.FirstOrDefault(download =>
+                download.Status == "Queued" && _queuedDownloadJobs.ContainsKey(download));
+            if (entry is null)
+            {
+                return;
+            }
+
+            var job = _queuedDownloadJobs[entry];
+            _queuedDownloadJobs.Remove(entry);
+            _activeDownloadCount++;
+            var attempt = entry.BeginDownloadAttempt();
+            entry.Status = "Downloading";
+            _ = RunQueuedDownloadAsync(entry, job, attempt);
+        }
+    }
+
+    private async Task RunQueuedDownloadAsync(
+        DownloadEntry entry,
+        QueuedDownload job,
+        int attempt)
+    {
+        try
+        {
+            await RunDownloadAsync(
+                job.Path,
+                job.Settings,
+                job.Password,
+                entry,
+                CreateDownloadProgress(entry, attempt),
+                entry.TemporaryDirectory,
+                isRetry: job.IsRetry);
+        }
+        finally
+        {
+            _activeDownloadCount--;
+            StartQueuedDownloads();
+        }
     }
 
     private IProgress<DownloadProgress> CreateDownloadProgress(DownloadEntry entry, int attempt)
@@ -273,6 +446,16 @@ public partial class MainPageViewModel
 
             entry.Progress = update.Percentage;
             entry.ProgressText = update.Status;
+            if (update.Status.StartsWith("Discarding invalid saved checkpoint", StringComparison.Ordinal))
+            {
+                LogDownloadEvent(entry, update.Status);
+            }
+
+            if (update.TransferredBytes is long transferredBytes)
+            {
+                entry.UpdateTransferMetrics(transferredBytes, update.RemainingBytesEstimate);
+            }
+
             var phaseSeparator = update.Status.IndexOf(" - ", StringComparison.Ordinal);
             var phase = update.Status.StartsWith("Downloading ", StringComparison.Ordinal)
                 && phaseSeparator > 0
@@ -296,6 +479,19 @@ public partial class MainPageViewModel
 
     private string GetAddNzbNotice()
     {
+        if (!Settings.HasValidatedServer)
+        {
+            var message = Settings.ConnectionTestSucceeded == false
+                ? "The Usenet connection test failed. Correct the server settings and successfully test the connection before adding NZB files."
+                : "Configure a valid Usenet server and successfully test the connection in Settings before adding NZB files.";
+            if (!Par2RecoveryService.IsExecutableAvailable(Settings.Form.Par2ExecutablePath))
+            {
+                message += " PAR2 repair is unavailable until you configure par2.exe.";
+            }
+
+            return message;
+        }
+
         var missingSettings = GetMissingSettings();
         if (missingSettings.Count == 0)
         {
@@ -343,13 +539,23 @@ public partial class MainPageViewModel
                     path,
                     settings,
                     password,
+                    entry.EnsureResumeDirectory(settings.DownloadPath),
+                    token => WaitWhilePausedOrOutsideScheduleAsync(entry, settings, token),
                     progress,
                     entry.CancellationToken);
                 entry.Status = result.HasWarnings ? "Completed with warnings" : "Completed";
                 entry.Progress = 100;
                 entry.ProgressText = result.Summary;
                 entry.SetDownloadWarnings(result.WarningsText);
-                entry.OutputPaths = result.OutputPaths;
+                entry.RetryableSegmentCount = result.MissingSegmentCount;
+                entry.OutputPaths = entry.OutputPaths
+                    .Concat(result.OutputPaths)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (result.MissingSegmentCount == 0)
+                {
+                    CleanupResumeDirectory(entry);
+                }
             }
             catch (OperationCanceledException) when (entry.CancellationToken.IsCancellationRequested)
             {
@@ -401,7 +607,46 @@ public partial class MainPageViewModel
             };
             LogDownloadEvent(entry, finalLogMessage);
             entry.CompleteDownloadAttempt();
+            if (settings.ShowCompletionNotifications
+                && (entry.Status is "Completed" or "Completed with warnings" or "Failed"))
+            {
+                var notificationError = _notificationService.ShowDownloadResult(
+                    entry.Name,
+                    entry.Status,
+                    settings.DownloadPath);
+                if (notificationError is not null)
+                {
+                    LogDownloadEvent(entry, notificationError);
+                }
+            }
         }
+    }
+
+    private static async Task WaitWhilePausedOrOutsideScheduleAsync(
+        DownloadEntry entry,
+        ServerSettings settings,
+        CancellationToken cancellationToken)
+    {
+        await entry.WaitWhilePausedAsync(cancellationToken);
+        if (!settings.UseDownloadSchedule)
+        {
+            return;
+        }
+
+        var start = TimeOnly.ParseExact(
+            settings.DownloadScheduleStart,
+            "HH:mm",
+            System.Globalization.CultureInfo.InvariantCulture);
+        var end = TimeOnly.ParseExact(
+            settings.DownloadScheduleEnd,
+            "HH:mm",
+            System.Globalization.CultureInfo.InvariantCulture);
+        await DownloadSchedule.WaitUntilAllowedAsync(
+            start,
+            end,
+            nextStart => entry.ProgressText = $"Waiting for the download window at {nextStart:HH:mm}",
+            cancellationToken);
+        await entry.WaitWhilePausedAsync(cancellationToken);
     }
 
     private static string FormatDownloadFailure(Exception exception, string lastProgress)
@@ -438,6 +683,38 @@ public partial class MainPageViewModel
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             entry.AddWarning($"Temporary NZB cleanup failed: {exception.Message}");
+            if (entry.Status == "Completed")
+            {
+                entry.Status = "Completed with warnings";
+            }
+        }
+    }
+
+    private void CleanupResumeDirectory(DownloadEntry entry)
+    {
+        var resumeDirectory = entry.ResumeDirectory;
+        if (!entry.IsValidResumeDirectory(resumeDirectory)
+            || string.IsNullOrWhiteSpace(resumeDirectory)
+            || !Directory.Exists(resumeDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(resumeDirectory, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!entry.WarningsText.Contains("Temporary resume cleanup", StringComparison.Ordinal))
+            {
+                const string warning =
+                    "Temporary resume cleanup was incomplete (access denied or files are in use). "
+                    + "Downloaded files are intact; remove leftover data from .usenet-resume if needed.";
+                entry.AddWarning(warning);
+                LogDownloadEvent(entry, warning);
+            }
+
             if (entry.Status == "Completed")
             {
                 entry.Status = "Completed with warnings";

@@ -60,6 +60,19 @@ public static class NzbParser
             throw new InvalidDataException("The NZB file contains an invalid article segment.");
         }
 
+        var bytesText = (string?)element.Attribute("bytes");
+        long? estimatedBytes = null;
+        if (bytesText is not null)
+        {
+            if (!long.TryParse(bytesText, NumberStyles.None, CultureInfo.InvariantCulture, out var bytes)
+                || bytes < 1)
+            {
+                throw new InvalidDataException("The NZB file contains an invalid segment size.");
+            }
+
+            estimatedBytes = bytes;
+        }
+
         var messageId = id.Trim().Trim('<', '>');
         if (messageId.Length == 0
             || messageId.Any(character => char.IsWhiteSpace(character)
@@ -69,7 +82,7 @@ public static class NzbParser
             throw new InvalidDataException("The NZB file contains an invalid article message ID.");
         }
 
-        return new NzbSegment(number, $"<{messageId}>");
+        return new NzbSegment(number, $"<{messageId}>", estimatedBytes);
     }
 
     private static string ExtractFileName(string subject, string nzbPath, int index)

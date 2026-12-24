@@ -7,10 +7,20 @@ public sealed class DownloadHistoryStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    private readonly string _historyPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "UsenetDownloader",
-        "downloads.json");
+    private readonly string _historyPath;
+
+    public DownloadHistoryStore()
+        : this(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "UsenetDownloader",
+            "downloads.json"))
+    {
+    }
+
+    internal DownloadHistoryStore(string historyPath)
+    {
+        _historyPath = Path.GetFullPath(historyPath);
+    }
 
     public async Task<IReadOnlyList<DownloadHistoryItem>> LoadAsync(
         CancellationToken cancellationToken = default)

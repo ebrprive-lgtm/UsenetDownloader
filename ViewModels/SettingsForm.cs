@@ -76,6 +76,41 @@ public partial class SettingsForm : ObservableObject
         set => SetProperty(ref _simultaneousDownloads, value);
     }
 
+    private string _maxDownloadSpeedKilobytesPerSecond = "0";
+    public string MaxDownloadSpeedKilobytesPerSecond
+    {
+        get => _maxDownloadSpeedKilobytesPerSecond;
+        set => SetProperty(ref _maxDownloadSpeedKilobytesPerSecond, value);
+    }
+
+    private bool _useDownloadSchedule;
+    public bool UseDownloadSchedule
+    {
+        get => _useDownloadSchedule;
+        set => SetProperty(ref _useDownloadSchedule, value);
+    }
+
+    private string _downloadScheduleStart = "22:00";
+    public string DownloadScheduleStart
+    {
+        get => _downloadScheduleStart;
+        set => SetProperty(ref _downloadScheduleStart, value);
+    }
+
+    private string _downloadScheduleEnd = "07:00";
+    public string DownloadScheduleEnd
+    {
+        get => _downloadScheduleEnd;
+        set => SetProperty(ref _downloadScheduleEnd, value);
+    }
+
+    private bool _showCompletionNotifications = true;
+    public bool ShowCompletionNotifications
+    {
+        get => _showCompletionNotifications;
+        set => SetProperty(ref _showCompletionNotifications, value);
+    }
+
     private string _par2ExecutablePath = "par2.exe";
     public string Par2ExecutablePath
     {

@@ -96,6 +96,34 @@
                             <TextBox
                                 Header="Simultaneous downloads"
                                 Text="{x:Bind ViewModel.Form.SimultaneousDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Bandwidth and schedule" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBox
+                                Header="Maximum download speed (KB/s; 0 = unlimited)"
+                                Text="{x:Bind ViewModel.Form.MaxDownloadSpeedKilobytesPerSecond, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <CheckBox
+                                Content="Only download during this time window"
+                                IsChecked="{x:Bind ViewModel.Form.UseDownloadSchedule, Mode=TwoWay}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    Header="Start time (HH:mm)"
+                                    Text="{x:Bind ViewModel.Form.DownloadScheduleStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox
+                                    Grid.Column="1"
+                                    Header="End time (HH:mm)"
+                                    Text="{x:Bind ViewModel.Form.DownloadScheduleEnd, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                            <TextBlock
+                                Text="Times use your local clock. Overnight windows are supported."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <CheckBox
+                                Content="Show desktop notifications when downloads finish or fail"
+                                IsChecked="{x:Bind ViewModel.Form.ShowCompletionNotifications, Mode=TwoWay}" />
                         </StackPanel>
 
                         <StackPanel x:Name="ArchivePanel" Spacing="14" Visibility="Collapsed">

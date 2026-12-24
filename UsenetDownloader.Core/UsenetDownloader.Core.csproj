@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>UsenetDownloader</RootNamespace>
+    <AssemblyName>UsenetDownloader.Core</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Platforms>AnyCPU;x86;x64;ARM64</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="*" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="..\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\ViewModels\SettingsForm.cs" Link="ViewModels\SettingsForm.cs" />
+    <Compile Include="..\ViewModels\SettingsViewModel.cs" Link="ViewModels\SettingsViewModel.cs" />
+    <Compile Include="..\Services\ConcurrencyLimiter.cs" Link="Services\ConcurrencyLimiter.cs" />
+    <Compile Include="..\Services\BandwidthThrottle.cs" Link="Services\BandwidthThrottle.cs" />
+    <Compile Include="..\Services\DownloadHistoryStore.cs" Link="Services\DownloadHistoryStore.cs" />
+    <Compile Include="..\Services\DownloadSchedule.cs" Link="Services\DownloadSchedule.cs" />
+    <Compile Include="..\Services\DiskSpacePreflightService.cs" Link="Services\DiskSpacePreflightService.cs" />
+    <Compile Include="..\Services\GitHubReleaseService.cs" Link="Services\GitHubReleaseService.cs" />
+    <Compile Include="..\Services\ISettingsStore.cs" Link="Services\ISettingsStore.cs" />
+    <Compile Include="..\Services\NntpArticleUnavailableException.cs" Link="Services\NntpArticleUnavailableException.cs" />
+    <Compile Include="..\Services\NntpConnection.cs" Link="Services\NntpConnection.cs" />
+    <Compile Include="..\Services\NntpTransientFailureException.cs" Link="Services\NntpTransientFailureException.cs" />
+    <Compile Include="..\Services\NzbArchiveImportService.cs" Link="Services\NzbArchiveImportService.cs" />
+    <Compile Include="..\Services\NzbDownloadService.cs" Link="Services\NzbDownloadService.cs" />
+    <Compile Include="..\Services\NzbParser.cs" Link="Services\NzbParser.cs" />
+    <Compile Include="..\Services\Par2ExecutableResolver.cs" Link="Services\Par2ExecutableResolver.cs" />
+    <Compile Include="..\Services\Par2ProcessRunner.cs" Link="Services\Par2ProcessRunner.cs" />
+    <Compile Include="..\Services\Par2RecoveryFileCleaner.cs" Link="Services\Par2RecoveryFileCleaner.cs" />
+    <Compile Include="..\Services\Par2RecoveryService.cs" Link="Services\Par2RecoveryService.cs" />
+    <Compile Include="..\Services\RarExtractionService.cs" Link="Services\RarExtractionService.cs" />
+    <Compile Include="..\Services\YencDecoder.cs" Link="Services\YencDecoder.cs" />
+  </ItemGroup>
+</Project>
