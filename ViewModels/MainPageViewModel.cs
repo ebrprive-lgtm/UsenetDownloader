@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Dispatching;
 using UsenetDownloader.Models;
 using UsenetDownloader.Services;
 
@@ -11,7 +14,12 @@ public partial class MainPageViewModel : ObservableObject
     private const int MaximumLogEntries = 500;
     private static readonly Version CurrentVersion = GetAppVersionNumber();
     private readonly NzbDownloadService _downloadService = new();
+    private readonly DownloadHistoryStore _downloadHistoryStore = new();
     private readonly GitHubReleaseService _releaseService = new();
+    private DispatcherQueueTimer? _historySaveTimer;
+    private bool _isRestoringDownloadHistory;
+    private bool _downloadHistoryIsDirty;
+    private bool _historySaveErrorReported;
 
     public ObservableCollection<DownloadEntry> Downloads { get; } = [];
     public bool HasDownloads => Downloads.Count > 0;
@@ -105,11 +113,146 @@ public partial class MainPageViewModel : ObservableObject
             settings => _downloadService.UpdateLimits(settings),
             LogEvent);
         Settings.Form.PropertyChanged += OnSettingsFormPropertyChanged;
-        Downloads.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDownloads));
+        Downloads.CollectionChanged += OnDownloadsCollectionChanged;
         LogEntries.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasLogEntries));
     }
 
-    public Task LoadAsync() => Settings.LoadAsync();
+    public async Task LoadAsync()
+    {
+        await Settings.LoadAsync();
+        InitializeDownloadHistoryTimer();
+        await RestoreDownloadHistoryAsync();
+    }
+
+    private void InitializeDownloadHistoryTimer()
+    {
+        if (_historySaveTimer is not null)
+        {
+            return;
+        }
+
+        _historySaveTimer = App.DispatcherQueue.CreateTimer();
+        _historySaveTimer.Interval = TimeSpan.FromSeconds(2);
+        _historySaveTimer.IsRepeating = false;
+        _historySaveTimer.Tick += OnDownloadHistorySaveTimerTick;
+        if (_downloadHistoryIsDirty)
+        {
+            _historySaveTimer.Start();
+        }
+    }
+
+    private async Task RestoreDownloadHistoryAsync()
+    {
+        IReadOnlyList<DownloadHistoryItem> history;
+        try
+        {
+            history = await _downloadHistoryStore.LoadAsync();
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or JsonException)
+        {
+            MainStatus = $"Could not load download history: {exception.Message}";
+            LogEvent(MainStatus);
+            return;
+        }
+
+        _isRestoringDownloadHistory = true;
+        try
+        {
+            foreach (var item in history)
+            {
+                Downloads.Add(DownloadEntry.Restore(item));
+            }
+        }
+        finally
+        {
+            _isRestoringDownloadHistory = false;
+        }
+
+        if (history.Any(item => item.Status is "Queued" or "Downloading" or "Checking PAR2"))
+        {
+            MarkDownloadHistoryDirty();
+        }
+    }
+
+    private void OnDownloadsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasDownloads));
+        if (e.OldItems is not null)
+        {
+            foreach (var entry in e.OldItems.OfType<DownloadEntry>())
+            {
+                entry.PropertyChanged -= OnDownloadEntryPropertyChanged;
+                entry.LogEntries.CollectionChanged -= OnDownloadLogEntriesCollectionChanged;
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (var entry in e.NewItems.OfType<DownloadEntry>())
+            {
+                entry.PropertyChanged += OnDownloadEntryPropertyChanged;
+                entry.LogEntries.CollectionChanged += OnDownloadLogEntriesCollectionChanged;
+            }
+        }
+
+        MarkDownloadHistoryDirty();
+    }
+
+    private void OnDownloadEntryPropertyChanged(object? sender, PropertyChangedEventArgs e) =>
+        MarkDownloadHistoryDirty();
+
+    private void OnDownloadLogEntriesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        MarkDownloadHistoryDirty();
+
+    private void MarkDownloadHistoryDirty()
+    {
+        if (_isRestoringDownloadHistory)
+        {
+            return;
+        }
+
+        _downloadHistoryIsDirty = true;
+        if (_historySaveTimer is { IsRunning: false })
+        {
+            _historySaveTimer.Start();
+        }
+    }
+
+    private void OnDownloadHistorySaveTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        SaveDownloadHistory();
+    }
+
+    public void SaveDownloadHistory()
+    {
+        _historySaveTimer?.Stop();
+        if (!_downloadHistoryIsDirty)
+        {
+            return;
+        }
+
+        try
+        {
+            _downloadHistoryStore.Save(Downloads.Select(entry => entry.ToHistoryItem()).ToArray());
+            _downloadHistoryIsDirty = false;
+            _historySaveErrorReported = false;
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or JsonException
+            or NotSupportedException)
+        {
+            if (!_historySaveErrorReported)
+            {
+                _historySaveErrorReported = true;
+                MainStatus = $"Could not save download history: {exception.Message}";
+                LogEvent(MainStatus);
+            }
+        }
+    }
 
     private void OnSettingsFormPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -152,6 +295,13 @@ public partial class MainPageViewModel : ObservableObject
         {
             LogEntries.RemoveAt(LogEntries.Count - 1);
         }
+    }
+
+    public void LogDownloadEvent(DownloadEntry entry, string message)
+    {
+        entry.AddLog(message);
+        LogEvent($"{entry.Name}: {message}");
+        MarkDownloadHistoryDirty();
     }
 
     public void ClearLog() => LogEntries.Clear();

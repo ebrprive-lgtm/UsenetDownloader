@@ -53,11 +53,44 @@ public sealed class RarExtractionService
                 using var archive = RarArchive.OpenArchive(
                     archivePath,
                     new ReaderOptions { Password = password ?? string.Empty });
-                archive.WriteToDirectory(temporaryDirectory, ExtractionOptions.SafeExtract);
-                progress?.Report(password is null
-                    ? "Extraction succeeded without a password."
-                    : $"Archive password attempt {passwordIndex + 1} succeeded.");
-                return (MoveToAvailableDirectory(temporaryDirectory, archivePath, outputFolderName), null);
+                var extraction = ExtractEntries(archive, temporaryDirectory, cancellationToken, progress);
+                if (extraction.ExtractedFileCount == 0)
+                {
+                    lastFailure = extraction.Warning ?? "The archive did not contain any extractable files.";
+                    progress?.Report("No complete files could be extracted from the archive.");
+                    return (null, lastFailure);
+                }
+
+                var outputDirectory = MoveToAvailableDirectory(
+                    temporaryDirectory,
+                    archivePath,
+                    outputFolderName);
+                var successMessage = extraction.Warning is null
+                    ? password is null
+                        ? "Extraction succeeded without a password."
+                        : $"Archive password attempt {passwordIndex + 1} succeeded."
+                    : "Extraction completed with incomplete entries skipped.";
+                progress?.Report(successMessage);
+                return (outputDirectory, extraction.Warning);
+            }
+            catch (IncompleteArchiveException exception)
+            {
+                lastFailure = $"The RAR archive is incomplete: {exception.Message}";
+                progress?.Report("The archive is incomplete; opening it with the default app may recover more files.");
+                if (Directory.Exists(temporaryDirectory)
+                    && Directory.EnumerateFiles(
+                        temporaryDirectory,
+                        "*",
+                        SearchOption.AllDirectories).Any())
+                {
+                    var outputDirectory = MoveToAvailableDirectory(
+                        temporaryDirectory,
+                        archivePath,
+                        outputFolderName);
+                    return (outputDirectory, lastFailure);
+                }
+
+                return (null, lastFailure);
             }
             catch (Exception exception) when (exception is SharpCompress.Common.CryptographicException
                 or System.Security.Cryptography.CryptographicException
@@ -79,6 +112,113 @@ public sealed class RarExtractionService
         }
 
         return (null, lastFailure ?? "The archive could not be extracted.");
+    }
+
+    private static (int ExtractedFileCount, string? Warning) ExtractEntries(
+        IRarArchive archive,
+        string destinationDirectory,
+        CancellationToken cancellationToken,
+        IProgress<string>? progress)
+    {
+        const int maximumReportedEntries = 5;
+        var skippedEntries = new List<string>();
+        var incompleteEntryCount = 0;
+        var extractedFileCount = 0;
+        var temporaryDirectoryParent = Path.GetDirectoryName(destinationDirectory)
+            ?? throw new InvalidOperationException("Could not determine the extraction directory.");
+
+        foreach (var entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.IsDirectory)
+            {
+                continue;
+            }
+
+            var entryTemporaryDirectory = Path.Combine(
+                temporaryDirectoryParent,
+                $".{Path.GetFileName(destinationDirectory)}-entry-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(entryTemporaryDirectory);
+            try
+            {
+                entry.WriteToDirectory(entryTemporaryDirectory, ExtractionOptions.SafeExtract);
+                var extractedPaths = Directory.EnumerateFiles(
+                    entryTemporaryDirectory,
+                    "*",
+                    SearchOption.AllDirectories).ToArray();
+                foreach (var extractedPath in extractedPaths)
+                {
+                    var relativePath = Path.GetRelativePath(entryTemporaryDirectory, extractedPath);
+                    var outputPath = GetAvailableOutputPath(destinationDirectory, relativePath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                    File.Move(extractedPath, outputPath);
+                    extractedFileCount++;
+                }
+            }
+            catch (IncompleteArchiveException exception)
+            {
+                incompleteEntryCount++;
+                var entryName = entry.Key ?? "unnamed entry";
+                if (skippedEntries.Count < maximumReportedEntries)
+                {
+                    skippedEntries.Add($"{entryName}: {exception.Message}");
+                }
+
+                progress?.Report($"Skipped incomplete RAR entry: {entryName}.");
+            }
+            finally
+            {
+                if (Directory.Exists(entryTemporaryDirectory))
+                {
+                    Directory.Delete(entryTemporaryDirectory, recursive: true);
+                }
+            }
+        }
+
+        if (incompleteEntryCount == 0)
+        {
+            return (extractedFileCount, null);
+        }
+
+        var remainingCount = incompleteEntryCount - skippedEntries.Count;
+        var remainingText = remainingCount > 0
+            ? $"{Environment.NewLine}{remainingCount:N0} additional incomplete entries were skipped."
+            : "";
+        var details = string.Join(Environment.NewLine, skippedEntries);
+        var warning = $"{incompleteEntryCount:N0} incomplete RAR entry/entries were skipped."
+            + (details.Length == 0 ? "" : $"{Environment.NewLine}{details}")
+            + remainingText;
+        return (extractedFileCount, warning);
+    }
+
+    private static string GetAvailableOutputPath(string destinationDirectory, string relativePath)
+    {
+        var destinationRoot = Path.GetFullPath(destinationDirectory);
+        var rootPrefix = Path.EndsInDirectorySeparator(destinationRoot)
+            ? destinationRoot
+            : destinationRoot + Path.DirectorySeparatorChar;
+        var candidatePath = Path.GetFullPath(Path.Combine(destinationRoot, relativePath));
+        if (!candidatePath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("The archive contains an unsafe file path.");
+        }
+
+        if (!File.Exists(candidatePath) && !Directory.Exists(candidatePath))
+        {
+            return candidatePath;
+        }
+
+        var parentDirectory = Path.GetDirectoryName(candidatePath)!;
+        var extension = Path.GetExtension(candidatePath);
+        var fileName = Path.GetFileNameWithoutExtension(candidatePath);
+        for (var suffix = 1; ; suffix++)
+        {
+            var availablePath = Path.Combine(parentDirectory, $"{fileName} ({suffix}){extension}");
+            if (!File.Exists(availablePath) && !Directory.Exists(availablePath))
+            {
+                return availablePath;
+            }
+        }
     }
 
     private static string GetTemporaryDirectory(string archivePath)

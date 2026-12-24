@@ -7,4 +7,5 @@ public sealed record NzbFile(string Name, IReadOnlyList<NzbSegment> Segments);
 public sealed record DownloadProgress(
     double Percentage,
     string Status,
-    int? UnavailableArticleCount = null);
+    int? UnavailableArticleCount = null,
+    string? UnavailableArticleDetails = null);

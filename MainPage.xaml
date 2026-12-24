@@ -160,8 +160,11 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
@@ -175,6 +178,23 @@
                                         <Button
                                             Grid.Column="1"
                                             Grid.RowSpan="2"
+                                            Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            IsEnabled="{Binding CanRetry}"
+                                            Click="OnRetryDownloadClick"
+                                            ToolTipService.ToolTip="Retry failed download"
+                                            AutomationProperties.Name="Retry failed download">
+                                            <FontIcon Glyph="&#xE72C;" />
+                                        </Button>
+                                        <Button
+                                            Grid.Column="2"
+                                            Grid.RowSpan="2"
+                                            Content="Log"
+                                            Click="OnDownloadLogClick"
+                                            ToolTipService.ToolTip="View this download's log"
+                                            AutomationProperties.Name="View download log" />
+                                        <Button
+                                            Grid.Column="3"
+                                            Grid.RowSpan="2"
                                             IsEnabled="{Binding CanRun}"
                                             Click="OnRunDownloadClick"
                                             ToolTipService.ToolTip="Open downloaded file"
@@ -182,7 +202,7 @@
                                             <FontIcon Glyph="&#xE768;" />
                                         </Button>
                                         <Button
-                                            Grid.Column="2"
+                                            Grid.Column="4"
                                             Grid.RowSpan="2"
                                             Click="OnRemoveDownloadClick"
                                             ToolTipService.ToolTip="Cancel active download or remove completed item"
@@ -195,23 +215,32 @@
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <ProgressBar
                                             Grid.Row="2"
-                                            Grid.ColumnSpan="3"
+                                            Grid.ColumnSpan="5"
                                             Minimum="0"
                                             Maximum="100"
                                             Value="{Binding Progress}" />
                                         <TextBlock
                                             Grid.Row="3"
-                                            Grid.ColumnSpan="3"
+                                            Grid.ColumnSpan="5"
                                             Text="{Binding ProgressText}"
                                             ToolTipService.ToolTip="{Binding ProgressText}"
                                             Style="{StaticResource CaptionTextBlockStyle}"
                                             TextTrimming="CharacterEllipsis" />
                                         <TextBlock
                                             Grid.Row="4"
-                                            Grid.ColumnSpan="3"
+                                            Grid.ColumnSpan="5"
                                             Text="{Binding WarningsText}"
+                                            ToolTipService.ToolTip="{Binding WarningsText}"
                                             Visibility="{Binding HasWarnings, Converter={StaticResource BooleanToVisibilityConverter}}"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            FontSize="12"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Grid.Row="5"
+                                            Grid.ColumnSpan="5"
+                                            Text="{Binding FailureDetails}"
+                                            Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                             FontSize="12"
                                             TextWrapping="Wrap" />
                                     </Grid>

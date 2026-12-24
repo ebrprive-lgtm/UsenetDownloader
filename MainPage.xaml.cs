@@ -155,6 +155,24 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void OnDownloadLogClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DownloadEntry entry })
+        {
+            return;
+        }
+
+        App.OpenDownloadLogWindow(entry);
+    }
+
+    private async void OnRetryDownloadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DownloadEntry entry })
+        {
+            await ViewModel.RetryDownloadAsync(entry);
+        }
+    }
+
     private async void OnRunDownloadClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: DownloadEntry entry })
@@ -176,34 +194,61 @@ public sealed partial class MainPage : Page
         }
 
         string? extractionFailure = null;
+        var preserveArchiveFiles = false;
         if (string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase))
         {
             var archiveName = Path.GetFileName(path);
-            ViewModel.LogEvent($"RAR extraction started: {archiveName}");
+            ViewModel.LogDownloadEvent(entry, $"RAR extraction started: {archiveName}");
             try
             {
+                var lastLoggedRarProgress = "";
                 var extraction = await _rarExtractionService.TryExtractAsync(
                     path,
                     Path.GetFileNameWithoutExtension(entry.Name),
                     ViewModel.Settings.GetArchivePasswords(),
                     progress: new Progress<string>(status =>
-                        ViewModel.LogEvent($"{archiveName}: {status}")));
+                    {
+                    if (status.StartsWith("Skipped incomplete RAR entry:", StringComparison.Ordinal)
+                        || string.Equals(status, lastLoggedRarProgress, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    lastLoggedRarProgress = status;
+                    ViewModel.LogDownloadEvent(entry, $"{archiveName}: {status}");
+                    }));
                 extractionFailure = extraction.FailureReason;
+                preserveArchiveFiles = !string.IsNullOrWhiteSpace(extractionFailure);
                 if (extraction.OutputDirectory is { } outputDirectory)
                 {
-                    ViewModel.LogEvent(
-                        $"RAR extraction completed: {archiveName} to {Path.GetFileName(outputDirectory)}");
+                    ViewModel.LogDownloadEvent(
+                    entry,
+                    $"RAR extraction completed: {archiveName} to {Path.GetFileName(outputDirectory)}");
+                    if (!string.IsNullOrWhiteSpace(extractionFailure))
+                    {
+                    preserveArchiveFiles = true;
+                        ViewModel.ReportMainStatus(
+                            $"Some archive entries could not be extracted:{Environment.NewLine}{extractionFailure}");
+                        ViewModel.LogDownloadEvent(
+                            entry,
+                            $"RAR extraction warning for {archiveName}: {extractionFailure}");
+                    }
+
                     try
                     {
                         var folder = await StorageFolder.GetFolderFromPathAsync(outputDirectory);
                         if (await Launcher.LaunchFolderAsync(folder))
                         {
-                            CleanupArchiveFiles(entry);
+                            if (!preserveArchiveFiles)
+                            {
+                                CleanupArchiveFiles(entry);
+                            }
+
                             return;
                         }
 
                         extractionFailure = $"The files were extracted to '{outputDirectory}', but Windows could not open the folder.";
-                        ViewModel.LogEvent($"Could not open extracted folder for {archiveName}.");
+                        ViewModel.LogDownloadEvent(entry, $"Could not open extracted folder for {archiveName}.");
                     }
                     catch (Exception exception) when (exception is IOException
                         or UnauthorizedAccessException
@@ -211,7 +256,9 @@ public sealed partial class MainPage : Page
                         or COMException)
                     {
                         extractionFailure = $"The files were extracted to '{outputDirectory}', but the folder could not be opened: {exception.Message}";
-                        ViewModel.LogEvent($"Could not open extracted folder for {archiveName}: {exception.Message}");
+                        ViewModel.LogDownloadEvent(
+                            entry,
+                            $"Could not open extracted folder for {archiveName}: {exception.Message}");
                     }
                 }
             }
@@ -223,11 +270,12 @@ public sealed partial class MainPage : Page
                 or COMException)
             {
                 extractionFailure = exception.Message;
+                preserveArchiveFiles = true;
             }
 
             if (!string.IsNullOrWhiteSpace(extractionFailure))
             {
-                ViewModel.LogEvent($"RAR extraction issue for {archiveName}: {extractionFailure}");
+                ViewModel.LogDownloadEvent(entry, $"RAR extraction issue for {archiveName}: {extractionFailure}");
             }
         }
 
@@ -236,12 +284,20 @@ public sealed partial class MainPage : Page
             var file = await StorageFile.GetFileFromPathAsync(path);
             if (await Launcher.LaunchFileAsync(file))
             {
+                ViewModel.LogDownloadEvent(entry, $"Opened downloaded file: {Path.GetFileName(path)}");
                 if (string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase))
                 {
-                    ViewModel.LogEvent($"Opened archive with default app: {Path.GetFileName(path)}");
+                    if (preserveArchiveFiles)
+                    {
+                        ViewModel.ReportMainStatus(
+                            $"Built-in extraction could not complete. The archive was opened with the default app and the archive files were kept. {extractionFailure}");
+                    }
                 }
 
-                CleanupArchiveFiles(entry);
+                if (!preserveArchiveFiles)
+                {
+                    CleanupArchiveFiles(entry);
+                }
             }
             else
             {
@@ -309,7 +365,9 @@ public sealed partial class MainPage : Page
 
         if (failures.Count > 0)
         {
-            ViewModel.ReportMainStatus($"Could not remove some archive files: {string.Join(" ", failures)}");
+            var message = $"Could not remove some archive files: {string.Join(" ", failures)}";
+            ViewModel.ReportMainStatus(message);
+            ViewModel.LogDownloadEvent(entry, message);
         }
     }
 

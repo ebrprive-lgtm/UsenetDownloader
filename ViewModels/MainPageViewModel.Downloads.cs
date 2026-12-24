@@ -22,7 +22,13 @@ public partial class MainPageViewModel
                 string.Equals(download.SourcePath, fullPath, StringComparison.OrdinalIgnoreCase));
     }
 
-    public void RemoveDownload(DownloadEntry entry) => Downloads.Remove(entry);
+    public void RemoveDownload(DownloadEntry entry)
+    {
+        if (Downloads.Remove(entry))
+        {
+            CleanupStagingDirectory(entry.TemporaryDirectory, entry);
+        }
+    }
 
     public Task<bool> AddNzbFilesAsync(IEnumerable<string> paths) =>
         AddNzbFilesAsync(paths.Select(path =>
@@ -120,44 +126,14 @@ public partial class MainPageViewModel
                 var queuedDownloads = new List<(
                     string Path,
                     string DisplayName,
-                    string? TemporaryDirectory,
-                    DownloadEntry Entry,
-                    Progress<DownloadProgress> Progress)>();
+                    DownloadEntry Entry)>();
                 foreach (var (file, sourcePath) in acceptedFiles)
                 {
-                    var entry = new DownloadEntry(file.DisplayName, sourcePath);
-                    var lastLoggedDownloadPhase = "";
-                    var lastLoggedProgressMilestone = -1;
-                    var progress = new Progress<DownloadProgress>(update =>
-                    {
-                        entry.Progress = update.Percentage;
-                        entry.ProgressText = update.Status;
-                        var phaseSeparator = update.Status.IndexOf(" - ", StringComparison.Ordinal);
-                        var phase = update.Status.StartsWith("Downloading ", StringComparison.Ordinal)
-                            && phaseSeparator > 0
-                                ? update.Status[..phaseSeparator]
-                                : update.Status;
-                        var progressMilestone = (int)(update.Percentage / 10);
-                        if (!string.Equals(phase, lastLoggedDownloadPhase, StringComparison.Ordinal)
-                            || (phase.StartsWith("Downloading ", StringComparison.Ordinal)
-                                && progressMilestone > lastLoggedProgressMilestone))
-                        {
-                            LogEvent($"{entry.Name}: {update.Status} ({update.Percentage:N0}%)");
-                            lastLoggedDownloadPhase = phase;
-                            lastLoggedProgressMilestone = progressMilestone;
-                        }
-
-                        if (update.UnavailableArticleCount is int unavailableArticleCount)
-                        {
-                            entry.ReportUnavailableArticles(unavailableArticleCount);
-                        }
-                    });
+                    var entry = new DownloadEntry(file.DisplayName, sourcePath, file.TemporaryDirectory);
                     queuedDownloads.Add((
                         file.Path,
                         file.DisplayName,
-                        file.TemporaryDirectory,
-                        entry,
-                        progress));
+                        entry));
                 }
 
                 for (var index = queuedDownloads.Count - 1; index >= 0; index--)
@@ -167,14 +143,16 @@ public partial class MainPageViewModel
 
                 foreach (var download in queuedDownloads)
                 {
+                    LogDownloadEvent(download.Entry, "Added to the download queue.");
                     download.Entry.Status = "Downloading";
+                    var attempt = download.Entry.BeginDownloadAttempt();
                     _ = RunDownloadAsync(
                         download.Path,
                         settings,
                         Settings.Form.Password,
                         download.Entry,
-                        download.Progress,
-                        download.TemporaryDirectory);
+                        CreateDownloadProgress(download.Entry, attempt),
+                        download.Entry.TemporaryDirectory);
                 }
             }
             finally
@@ -222,6 +200,100 @@ public partial class MainPageViewModel
         }
     }
 
+    public async Task RetryDownloadAsync(DownloadEntry entry)
+    {
+        if (!Downloads.Contains(entry) || !entry.TryBeginRetry())
+        {
+            return;
+        }
+
+        if (!File.Exists(entry.SourcePath))
+        {
+            entry.SetFailureDetails("Retry could not start because the source NZB file is no longer available. Add it again to retry.");
+            entry.CancelRetryPreparation();
+            LogDownloadEvent(entry, "Retry could not start because the source NZB is unavailable.");
+            return;
+        }
+
+        if (!Settings.TryBuildSettings(out var settings, out var error))
+        {
+            Settings.ReportStatus(error);
+            entry.SetFailureDetails($"Retry could not start: {error} Open Settings to correct the configuration.");
+            entry.CancelRetryPreparation();
+            LogDownloadEvent(entry, $"Retry could not start: {error}");
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(settings.DownloadPath);
+            if (!await Settings.SaveSettingsAsync(settings))
+            {
+                entry.SetFailureDetails(Settings.SettingsStatus);
+                entry.CancelRetryPreparation();
+                LogDownloadEvent(entry, $"Retry could not start: {Settings.SettingsStatus}");
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException
+            or COMException)
+        {
+            entry.SetFailureDetails(
+                $"Retry could not start ({exception.GetType().Name}): {exception.Message}");
+            entry.CancelRetryPreparation();
+            LogDownloadEvent(entry, $"Retry could not start ({exception.GetType().Name}): {exception.Message}");
+            return;
+        }
+
+        entry.ResetForRetry();
+        entry.Status = "Downloading";
+        var attempt = entry.BeginDownloadAttempt();
+        _ = RunDownloadAsync(
+            entry.SourcePath,
+            settings,
+            Settings.Form.Password,
+            entry,
+            CreateDownloadProgress(entry, attempt),
+            entry.TemporaryDirectory,
+            isRetry: true);
+    }
+
+    private IProgress<DownloadProgress> CreateDownloadProgress(DownloadEntry entry, int attempt)
+    {
+        var lastLoggedDownloadPhase = "";
+        return new Progress<DownloadProgress>(update =>
+        {
+            if (!entry.IsCurrentDownloadAttempt(attempt) || entry.Status != "Downloading")
+            {
+                return;
+            }
+
+            entry.Progress = update.Percentage;
+            entry.ProgressText = update.Status;
+            var phaseSeparator = update.Status.IndexOf(" - ", StringComparison.Ordinal);
+            var phase = update.Status.StartsWith("Downloading ", StringComparison.Ordinal)
+                && phaseSeparator > 0
+                    ? update.Status[..phaseSeparator]
+                    : update.Status;
+            if (update.Percentage < 100
+                && !string.Equals(phase, lastLoggedDownloadPhase, StringComparison.Ordinal))
+            {
+                LogDownloadEvent(entry, phase);
+                lastLoggedDownloadPhase = phase;
+            }
+
+            if (update.UnavailableArticleCount is int unavailableArticleCount)
+            {
+                entry.ReportUnavailableArticles(
+                    unavailableArticleCount,
+                    update.UnavailableArticleDetails);
+            }
+        });
+    }
+
     private string GetAddNzbNotice()
     {
         var missingSettings = GetMissingSettings();
@@ -259,9 +331,10 @@ public partial class MainPageViewModel
         string password,
         DownloadEntry entry,
         IProgress<DownloadProgress> progress,
-        string? temporaryDirectory)
+        string? temporaryDirectory,
+        bool isRetry = false)
     {
-        LogEvent($"Download started: {entry.Name}");
+        LogDownloadEvent(entry, isRetry ? "Retry started." : "Download started.");
         try
         {
             try
@@ -293,7 +366,7 @@ public partial class MainPageViewModel
                 or COMException)
             {
                 entry.Status = "Failed";
-                entry.ProgressText = exception.Message;
+                entry.SetFailureDetails(FormatDownloadFailure(exception, entry.ProgressText));
             }
 
             if (!entry.CancellationToken.IsCancellationRequested)
@@ -312,9 +385,43 @@ public partial class MainPageViewModel
         }
         finally
         {
-            CleanupStagingDirectory(temporaryDirectory, entry);
-            LogEvent($"Download {entry.Status.ToLowerInvariant()}: {entry.Name}");
+            if (entry.Status != "Failed")
+            {
+                CleanupStagingDirectory(temporaryDirectory, entry);
+            }
+
+            var finalLogMessage = entry.Status switch
+            {
+                "Completed" => $"Download completed. {entry.ProgressText}",
+                "Completed with warnings" =>
+                    $"Download completed with warnings. {entry.ProgressText} {entry.WarningsText}",
+                "Failed" => $"Download failed. {entry.FailureDetails}",
+                "Cancelled" => "Download cancelled by user.",
+                _ => $"Download ended with status '{entry.Status}'. {entry.ProgressText}"
+            };
+            LogDownloadEvent(entry, finalLogMessage);
+            entry.CompleteDownloadAttempt();
         }
+    }
+
+    private static string FormatDownloadFailure(Exception exception, string lastProgress)
+    {
+        var details = new List<string>();
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            var detail = $"{current.GetType().Name}: {current.Message}";
+            if (details.Count == 0 || !string.Equals(details[^1], detail, StringComparison.Ordinal))
+            {
+                details.Add(detail);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(lastProgress))
+        {
+            details.Add($"Last reported progress: {lastProgress}");
+        }
+
+        return string.Join(Environment.NewLine, details);
     }
 
     private static void CleanupStagingDirectory(string? temporaryDirectory, DownloadEntry entry)
@@ -372,7 +479,7 @@ public partial class MainPageViewModel
                 entry.ProgressText = update.Status;
                 if (!string.Equals(update.Status, lastLoggedRecoveryStatus, StringComparison.Ordinal))
                 {
-                    LogEvent($"{entry.Name}: {update.Status}");
+                    LogDownloadEvent(entry, update.Status);
                     lastLoggedRecoveryStatus = update.Status;
                 }
             });
@@ -400,7 +507,7 @@ public partial class MainPageViewModel
 
             if (!string.IsNullOrWhiteSpace(recoveryResult.Summary))
             {
-                LogEvent($"{entry.Name}: {recoveryResult.Summary}");
+                LogDownloadEvent(entry, recoveryResult.Summary);
                 if (recoveryResult.HasWarnings)
                 {
                     entry.AddWarning(recoveryResult.Summary);

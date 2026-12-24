@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using UsenetDownloader.Models;
 
 namespace UsenetDownloader.Services;
 
 public sealed class NzbDownloadService
 {
+    private const int MaximumUnavailableArticleDetails = 5;
     private readonly ConcurrencyLimiter _connectionLimiter = new(8);
     private readonly ConcurrencyLimiter _downloadLimiter = new(2);
 
@@ -28,6 +30,8 @@ public sealed class NzbDownloadService
         var completedSegments = 0;
         var missingSegments = 0;
         var incompleteFiles = 0;
+        var incompleteFileNames = new List<string>();
+        var unavailableArticleDetails = new ConcurrentQueue<string>();
         var outputPaths = new List<string>();
         var temporaryDirectory = Path.Combine(settings.DownloadPath, $".usenet-{Guid.NewGuid():N}");
         Directory.CreateDirectory(temporaryDirectory);
@@ -70,7 +74,13 @@ public sealed class NzbDownloadService
                         catch (Exception exception) when (exception is NntpArticleUnavailableException
                             or InvalidDataException)
                         {
-                            Interlocked.Increment(ref missingSegments);
+                            var unavailableCount = Interlocked.Increment(ref missingSegments);
+                            if (unavailableCount <= MaximumUnavailableArticleDetails)
+                            {
+                                unavailableArticleDetails.Enqueue(
+                                    $"{file.Name}, segment {segment.Number}/{file.Segments.Count} "
+                                    + $"({segment.MessageId}): {exception.Message}");
+                            }
                         }
 
                         var completed = Interlocked.Increment(ref completedSegments);
@@ -81,7 +91,10 @@ public sealed class NzbDownloadService
                             unavailable == 0
                                 ? $"Downloading {file.Name} - {completed:N0}/{totalSegments:N0} segments"
                                 : $"Downloading {file.Name} - {completed:N0}/{totalSegments:N0} segments ({unavailable:N0} unavailable)",
-                            unavailable));
+                            unavailable,
+                            unavailable == 0
+                                ? null
+                                : FormatUnavailableArticleDetails(unavailable, unavailableArticleDetails)));
                     });
 
                 var fileMissingSegments = segmentPaths.Count(path => path is null);
@@ -90,6 +103,7 @@ public sealed class NzbDownloadService
                     && !TryGetPartialFileSize(file, segmentMetadata, out partialFileSize))
                 {
                     incompleteFiles++;
+                    incompleteFileNames.Add(file.Name);
                     continue;
                 }
 
@@ -155,6 +169,11 @@ public sealed class NzbDownloadService
             var summary = $"Downloaded {files.Count:N0} file(s).";
             var warnings = missingSegments > 0
                 ? $"{missingSegments:N0} article(s) were unavailable; {incompleteFiles:N0} file(s) could not be assembled."
+                    + (incompleteFileNames.Count == 0
+                        ? ""
+                        : $" Files not assembled: {string.Join(", ", incompleteFileNames)}.")
+                    + Environment.NewLine
+                    + FormatUnavailableArticleDetails(missingSegments, unavailableArticleDetails)
                 : "";
 
             progress.Report(new DownloadProgress(100, summary, missingSegments));
@@ -171,6 +190,25 @@ public sealed class NzbDownloadService
                 Directory.Delete(temporaryDirectory, recursive: true);
             }
         }
+    }
+
+    private static string FormatUnavailableArticleDetails(
+        int unavailableCount,
+        ConcurrentQueue<string> unavailableArticleDetails)
+    {
+        var details = unavailableArticleDetails.ToArray();
+        if (details.Length == 0)
+        {
+            return "";
+        }
+
+        var remainingCount = unavailableCount - details.Length;
+        var remainingText = remainingCount > 0
+            ? $" ({remainingCount:N0} more not shown)"
+            : "";
+        return $"Unavailable article details:{Environment.NewLine}"
+            + string.Join(Environment.NewLine, details)
+            + remainingText;
     }
 
     private static bool TryGetPartialFileSize(

@@ -18,8 +18,8 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 | --- | --- |
 | Add NZBs | Browse for one or more `.nzb` files, or drag NZB files onto the app. |
 | Import from RAR | Drop a `.rar` archive to queue any `.nzb` entries inside it. Other archive contents are ignored. |
-| Track downloads | Each queued NZB has its own status and progress card. |
-| Control transfers | Cancel an active download, open an available output, or remove a finished card. |
+| Track downloads | Each queued NZB has its own status and progress card; cards and their logs persist between sessions. |
+| Control transfers | Cancel an active download, retry a failed download, open an available output, view its log, or remove a finished card. |
 | Extract downloaded RARs | Try passwords from Settings in order, then open the archive with the default app if none work. |
 | Recover files | Optionally configure `par2.exe` to verify and repair PAR2 sets. |
 
@@ -33,7 +33,7 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 Settings are saved automatically as you edit them. Use **Close** in the top-right corner when you are done.
 
 Settings use a two-column layout: choose **Usenet server**, **Downloads**, **Archive extraction**, **PAR2 recovery**, or **Logging** from the category list on the left.
-The **Logging** category shows NZB reading, file/progress stages, download outcomes, PAR2 checks, RAR extraction/password-attempt outcomes, and connection-test stages/errors for the current app session. Password values are never logged. Use **Clear** or **Copy**; the in-memory log keeps up to 500 recent entries.
+The **Logging** category shows NZB reading, file-phase changes, download outcomes, PAR2 checks, RAR extraction/password-attempt outcomes, and connection-test stages/errors for the current app session. It does not log every article or progress percentage. Password values are never logged. Use **Clear** or **Copy**; the in-memory log keeps up to 500 recent entries. Each download card also has its own persistent log of the latest 200 events; clearing the session log does not clear card logs.
 
 The illustration below uses made-up values. A common configuration pattern is TLS on port `563`, but providers differ; follow your provider's instructions.
 
@@ -91,15 +91,17 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 - When GitHub has a newer stable release, a download link appears immediately to the left of the version. An internet connection is needed to check for updates.
 - **Green card** means the download completed. **Red card** means it failed or was cancelled. Active cards keep the neutral background.
 - **Warning text** appears in small text on the card, including when warnings occurred before a later failure. Hover over the summary for its full text when it is truncated.
+- Select **Log** on a card to open its wide, resizable event window. Use **Copy** to copy the log; its window location and size are remembered between sessions.
 - Select the **X** on an active card to cancel it. Cancellation stops that download; it does not delete files already written.
-- Select the **X** on a finished card to remove only the card from the list. It does not delete the downloaded output.
+- Select **Retry** on a failed card to try the NZB again with the current settings.
+- Select the **X** on a finished card to remove the card and its saved log. It does not delete the downloaded output.
 - Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened. For a downloaded `.rar`, the app tries each Archive password in Settings, extracts to a new folder beside the archive named after the original NZB filename (without its extension), and opens that folder. If extraction fails with every password, it opens the RAR with the default Windows app. After successfully opening an output from a successful download, the app removes that NZB's downloaded RAR parts and PAR/PAR2 files.
 - Select the **folder** button beside **Add NZB** to open the configured download folder.
 - Select the **gear** button to open Settings.
 - Drag the blank area beside the app name to move the window; double-click it to switch between full screen and windowed mode.
 - Select the **Close** button beside Settings to exit the app.
 
-The queue is kept for the current app session; it is not restored or resumed after the app closes. Keep the app open while downloads are running.
+Download cards and their logs are saved between app sessions. Completed, cancelled, and failed cards return with their last status. A download that was active when the app closed returns as interrupted with a **Retry** option; transfers do not resume automatically.
 
 ## 4. Tune download concurrency
 

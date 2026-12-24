@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using UsenetDownloader.Models;
 using UsenetDownloader.Services;
 using UsenetDownloader.ViewModels;
 
@@ -22,6 +23,8 @@ public partial class App : Application
     public static MainPageViewModel MainViewModel { get; } = new();
 
     public static SettingsWindow? SettingsWindow { get; private set; }
+
+    public static DownloadLogWindow? DownloadLogWindow { get; private set; }
 
     /// <summary>
     /// The native window handle (HWND). Use for file pickers,
@@ -49,6 +52,20 @@ public partial class App : Application
         SettingsWindow.Activate();
     }
 
+    public static void OpenDownloadLogWindow(DownloadEntry entry)
+    {
+        if (DownloadLogWindow is not null)
+        {
+            DownloadLogWindow.SetDownload(entry);
+            DownloadLogWindow.Activate();
+            return;
+        }
+
+        DownloadLogWindow = new DownloadLogWindow(entry);
+        DownloadLogWindow.Closed += (_, _) => DownloadLogWindow = null;
+        DownloadLogWindow.Activate();
+    }
+
     public App()
     {
         InitializeComponent();
@@ -58,7 +75,12 @@ public partial class App : Application
     {
         DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         Window = new MainWindow();
-        Window.Closed += (_, _) => SettingsWindow?.Close();
+        Window.Closed += (_, _) =>
+        {
+            MainViewModel.SaveDownloadHistory();
+            SettingsWindow?.Close();
+            DownloadLogWindow?.Close();
+        };
         Window.Activate();
     }
 }

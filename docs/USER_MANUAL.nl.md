@@ -18,8 +18,8 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 | --- | --- |
 | NZB's toevoegen | Blader naar een of meer `.nzb`-bestanden of sleep ze naar de app. |
 | Importeren uit RAR | Sleep een `.rar`-archief naar de app om de NZB-bestanden erin toe te voegen. Andere bestanden in het archief worden genegeerd. |
-| Downloads volgen | Elke NZB in de wachtrij heeft een eigen status en voortgangskaart. |
-| Downloads beheren | Annuleer een actieve download, open een beschikbaar resultaatbestand of verwijder een afgeronde kaart. |
+| Downloads volgen | Elke NZB in de wachtrij heeft een eigen status en voortgangskaart; kaarten en logs blijven tussen sessies bewaard. |
+| Downloads beheren | Annuleer een actieve download, probeer een mislukte download opnieuw, open een beschikbaar resultaatbestand, bekijk de log of verwijder een afgeronde kaart. |
 | Gedownloade RAR-bestanden uitpakken | Probeer de wachtwoorden uit Settings op volgorde en open het archief met de standaardapp als geen ervan werkt. |
 | Bestanden herstellen | Configureer optioneel `par2.exe` om PAR2-sets te controleren en te herstellen. |
 
@@ -33,7 +33,7 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 Instellingen worden automatisch opgeslagen terwijl je ze wijzigt. Kies **Close** rechtsboven wanneer je klaar bent.
 
 De instellingen hebben een indeling met twee kolommen: kies links **Usenet-server**, **Downloads**, **Archief uitpakken**, **PAR2-herstel** of **Logging**.
-In **Logging** staan NZB-inleesstappen, bestands- en voortgangsstappen, downloadresultaten, PAR2-controles, RAR-uitpak-/wachtwoordpogingen en stappen/fouten van verbindingstests van de huidige appsessie. Wachtwoorden zelf worden nooit gelogd. Gebruik **Clear** of **Copy**; het geheugenlogboek bewaart maximaal 500 recente gebeurtenissen.
+In **Logging** staan NZB-inleesstappen, bestandsfasen, downloadresultaten, PAR2-controles, RAR-uitpak-/wachtwoordpogingen en stappen/fouten van verbindingstests van de huidige appsessie. Niet elk artikel of voortgangspercentage wordt gelogd. Wachtwoorden zelf worden nooit gelogd. Gebruik **Clear** of **Copy**; het geheugenlogboek bewaart maximaal 500 recente gebeurtenissen. Elke downloadkaart heeft ook een eigen blijvende log met de laatste 200 gebeurtenissen; **Clear** wist de kaartlogs niet.
 
 De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een veelgebruikte configuratie, maar dit verschilt per provider. Volg de instructies van je provider.
 
@@ -91,15 +91,17 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 - Als GitHub een nieuwere stabiele release heeft, verschijnt er direct links van de versie een downloadlink. Voor het controleren op updates is een internetverbinding nodig.
 - Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt of geannuleerd. Actieve downloads hebben een neutrale achtergrond.
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
+- Kies **Log** op een kaart om het brede, aanpasbare logvenster te openen. Gebruik **Copy** om de log te kopiëren; de positie en grootte van het venster worden tussen sessies onthouden.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
-- Kies de **X** op een afgeronde kaart om alleen de kaart uit de lijst te verwijderen. Het gedownloade bestand blijft staan.
+- Kies **Retry** op een mislukte kaart om de NZB opnieuw te proberen met de huidige instellingen.
+- Kies de **X** op een afgeronde kaart om de kaart en de bijbehorende opgeslagen log te verwijderen. Het gedownloade bestand blijft staan.
 - Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de bijbehorende gedownloade RAR-delen en PAR/PAR2-bestanden.
 - Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
 - Kies de **tandwielknop** om Settings te openen.
 - Sleep het lege gebied naast de appnaam om het venster te verplaatsen; dubbelklik daar om te wisselen tussen volledig scherm en venstermodus.
 - Kies de knop **Close** naast Settings om de app af te sluiten.
 
-De wachtrij wordt alleen tijdens de huidige appsessie bewaard; na het afsluiten wordt deze niet hersteld en worden downloads niet hervat. Laat de app open zolang downloads bezig zijn.
+Downloadkaarten en hun logs worden tussen appsessies bewaard. Afgeronde, geannuleerde en mislukte kaarten keren terug met hun laatste status. Een download die actief was toen de app werd afgesloten, keert terug als onderbroken met een knop **Retry**; downloads worden niet automatisch hervat.
 
 ## 4. Gelijktijdige downloads instellen
 
