@@ -23,6 +23,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid ColumnSpacing="12">
@@ -211,5 +212,11 @@
                 </StackPanel>
             </Grid>
         </Grid>
+        <TextBlock
+            Grid.Row="3"
+            HorizontalAlignment="Right"
+            FontSize="10"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />
     </Grid>
 </Page>

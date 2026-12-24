@@ -86,6 +86,7 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 ![Illustration of success, active, and failed download cards using fictional filenames](docs/images/main-window.svg)
 
 - **Progress bar and status** show the current activity for each NZB.
+- The current app version is shown in small text at the bottom-right of the window.
 - **Green card** means the download completed. **Red card** means it failed or was cancelled. Active cards keep the neutral background.
 - **Warning text** appears in small text on the card, including when warnings occurred before a later failure. Hover over the summary for its full text when it is truncated.
 - Select the **X** on an active card to cancel it. Cancellation stops that download; it does not delete files already written.

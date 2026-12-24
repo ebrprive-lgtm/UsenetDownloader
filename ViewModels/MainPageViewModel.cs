@@ -23,6 +23,15 @@ public partial class MainPageViewModel : ObservableObject
 
     public ObservableCollection<DownloadEntry> Downloads { get; } = [];
     public bool HasDownloads => Downloads.Count > 0;
+    public string AppVersion { get; } = GetAppVersion();
+
+    private static string GetAppVersion()
+    {
+        var version = typeof(MainPageViewModel).Assembly.GetName().Version
+            ?? throw new InvalidOperationException("The application assembly version is not defined.");
+        return $"v{version.Major}.{version.Minor}.{version.Build}";
+    }
+
     public string MissingSettingsMessage
     {
         get

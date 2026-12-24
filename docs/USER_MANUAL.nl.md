@@ -86,6 +86,7 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 ![Illustratie van geslaagde, actieve en mislukte downloads met fictieve bestandsnamen](images/main-window.svg)
 
 - De **voortgangsbalk en status** tonen de huidige activiteit voor elke NZB.
+- De huidige appversie staat in kleine tekst rechtsonder in het venster.
 - Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt of geannuleerd. Actieve downloads hebben een neutrale achtergrond.
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
