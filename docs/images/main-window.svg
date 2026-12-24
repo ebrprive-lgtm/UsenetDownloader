@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Usenet Downloader main window illustration</title>
+  <desc id="desc">A fictional main window showing the add, folder, and settings buttons; completed, active, and failed download cards; and a warning.</desc>
+  <rect width="1200" height="720" rx="18" fill="#f2f7dc"/>
+  <rect x="1" y="1" width="1198" height="718" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
+
+  <text x="42" y="62" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="650">Usenet Downloader</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#222">
+    <rect x="842" y="22" width="176" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <path d="M863 36h15l7 7v15h-22zM878 36v8h7M868 49h11M868 54h8" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="893" y="52">Add NZB</text>
+
+    <rect x="1032" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <path d="M1044 38h10l3 4h13v16h-26z" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
+
+    <rect x="1100" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <circle cx="1127" cy="46" r="7" fill="none" stroke="#303630" stroke-width="2"/>
+    <path d="M1127 33v5M1127 54v5M1114 46h5M1135 46h5M1118 37l4 4M1132 51l4 4M1136 37l-4 4M1122 51l-4 4" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="40" y="102" width="1120" height="176" rx="10" fill="#e7f4e8" stroke="#707070" stroke-width="2"/>
+    <text x="64" y="139" fill="#202722" font-size="18" font-weight="600">Example.Release.2026.nzb</text>
+    <text x="64" y="168" fill="#535c54" font-size="16">Completed</text>
+    <g transform="translate(1060 120)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="M16 10v20l15-10z" fill="none" stroke="#303630" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(1110 120)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="m14 12 15 16M29 12 14 28" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <rect x="64" y="185" width="1072" height="4" rx="2" fill="#d6dce0"/>
+    <rect x="64" y="185" width="1072" height="4" rx="2" fill="#1676d2"/>
+    <text x="64" y="216" fill="#313831" font-size="13">Downloaded 2 file(s).</text>
+    <text x="64" y="247" fill="#526353" font-size="12">Warning: 2 articles unavailable; PAR2 repaired the sample file.</text>
+
+    <rect x="40" y="294" width="1120" height="176" rx="10" fill="#fff" stroke="#707070" stroke-width="2"/>
+    <text x="64" y="331" fill="#202722" font-size="18" font-weight="600">Demo.Series.S01E01.nzb</text>
+    <text x="64" y="360" fill="#535c54" font-size="16">Downloading</text>
+    <g transform="translate(1060 312)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="M16 10v20l15-10z" fill="none" stroke="#303630" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(1110 312)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="m14 12 15 16M29 12 14 28" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <rect x="64" y="377" width="1072" height="4" rx="2" fill="#d6dce0"/>
+    <rect x="64" y="377" width="686" height="4" rx="2" fill="#1676d2"/>
+    <text x="64" y="411" fill="#313831" font-size="13">Downloading sample.bin - 68/100 segments</text>
+
+    <rect x="40" y="486" width="1120" height="176" rx="10" fill="#fbe8e8" stroke="#707070" stroke-width="2"/>
+    <text x="64" y="523" fill="#202722" font-size="18" font-weight="600">Demo.Archive.nzb</text>
+    <text x="64" y="552" fill="#535c54" font-size="16">Failed</text>
+    <g transform="translate(1060 504)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="M16 10v20l15-10z" fill="none" stroke="#303630" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(1110 504)">
+      <rect width="42" height="40" rx="6" fill="#fff" stroke="#d8ddd4"/>
+      <path d="m14 12 15 16M29 12 14 28" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <rect x="64" y="569" width="1072" height="4" rx="2" fill="#d6dce0"/>
+    <rect x="64" y="569" width="248" height="4" rx="2" fill="#1676d2"/>
+    <text x="64" y="603" fill="#313831" font-size="13">Connection failed. Review the fictional settings example.</text>
+    <text x="64" y="633" fill="#526353" font-size="12">Warnings remain visible here even when a download fails.</text>
+  </g>
+</svg>

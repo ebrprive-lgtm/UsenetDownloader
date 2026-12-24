@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">Usenet Downloader workflow</title>
+  <desc id="desc">Four steps: configure a server, add an NZB or RAR, monitor a download, then use output or PAR2 recovery.</desc>
+  <rect width="1200" height="390" rx="18" fill="#f2f7dc"/>
+  <rect x="1" y="1" width="1198" height="388" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g transform="translate(28 58)">
+      <rect width="255" height="274" rx="14" fill="#fff" stroke="#707070" stroke-width="2"/>
+      <circle cx="36" cy="38" r="22" fill="#dceaf9"/>
+      <text x="36" y="45" text-anchor="middle" fill="#125d9d" font-size="19" font-weight="700">1</text>
+      <text x="26" y="94" fill="#202722" font-size="19" font-weight="650">Configure</text>
+      <text x="26" y="128" fill="#4f594f" font-size="14">Enter fictional example</text>
+      <text x="26" y="151" fill="#4f594f" font-size="14">server settings, test the</text>
+      <text x="26" y="174" fill="#4f594f" font-size="14">connection, then save.</text>
+      <rect x="26" y="207" width="203" height="38" rx="6" fill="#eef4fb"/>
+      <text x="127" y="231" text-anchor="middle" fill="#31597a" font-size="13">Host + TLS + limits</text>
+    </g>
+
+    <path d="M293 193h23m-8-8 8 8-8 8" fill="none" stroke="#788178" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(324 58)">
+      <rect width="255" height="274" rx="14" fill="#fff" stroke="#707070" stroke-width="2"/>
+      <circle cx="36" cy="38" r="22" fill="#dceaf9"/>
+      <text x="36" y="45" text-anchor="middle" fill="#125d9d" font-size="19" font-weight="700">2</text>
+      <text x="26" y="94" fill="#202722" font-size="19" font-weight="650">Add NZBs</text>
+      <text x="26" y="128" fill="#4f594f" font-size="14">Browse for `.nzb` files or</text>
+      <text x="26" y="151" fill="#4f594f" font-size="14">drop NZBs or a RAR archive</text>
+      <text x="26" y="174" fill="#4f594f" font-size="14">onto the app window.</text>
+      <rect x="26" y="207" width="203" height="38" rx="6" fill="#eef4fb"/>
+      <text x="127" y="231" text-anchor="middle" fill="#31597a" font-size="13">New items go to the top</text>
+    </g>
+
+    <path d="M589 193h23m-8-8 8 8-8 8" fill="none" stroke="#788178" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(620 58)">
+      <rect width="255" height="274" rx="14" fill="#fff" stroke="#707070" stroke-width="2"/>
+      <circle cx="36" cy="38" r="22" fill="#dceaf9"/>
+      <text x="36" y="45" text-anchor="middle" fill="#125d9d" font-size="19" font-weight="700">3</text>
+      <text x="26" y="94" fill="#202722" font-size="19" font-weight="650">Monitor</text>
+      <text x="26" y="128" fill="#4f594f" font-size="14">Watch per-job progress.</text>
+      <text x="26" y="151" fill="#4f594f" font-size="14">Cancel active work with X;</text>
+      <text x="26" y="174" fill="#4f594f" font-size="14">warnings stay on the card.</text>
+      <rect x="26" y="207" width="203" height="38" rx="6" fill="#eef4fb"/>
+      <text x="127" y="231" text-anchor="middle" fill="#31597a" font-size="13">Tune parallel connections</text>
+    </g>
+
+    <path d="M885 193h23m-8-8 8 8-8 8" fill="none" stroke="#788178" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(916 58)">
+      <rect width="255" height="274" rx="14" fill="#fff" stroke="#707070" stroke-width="2"/>
+      <circle cx="36" cy="38" r="22" fill="#dceaf9"/>
+      <text x="36" y="45" text-anchor="middle" fill="#125d9d" font-size="19" font-weight="700">4</text>
+      <text x="26" y="94" fill="#202722" font-size="19" font-weight="650">Finish &amp; verify</text>
+      <text x="26" y="128" fill="#4f594f" font-size="14">Open an available output,</text>
+      <text x="26" y="151" fill="#4f594f" font-size="14">or let configured PAR2</text>
+      <text x="26" y="174" fill="#4f594f" font-size="14">verify and repair the set.</text>
+      <rect x="26" y="207" width="203" height="38" rx="6" fill="#e7f4e8"/>
+      <text x="127" y="231" text-anchor="middle" fill="#326442" font-size="13">Output folder stays yours</text>
+    </g>
+  </g>
+</svg>

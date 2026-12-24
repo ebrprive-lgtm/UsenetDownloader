@@ -2,6 +2,10 @@
 
 A Windows desktop NZB downloader built with C#, WinUI 3, and MVVM.
 
+## User manual
+
+See the [Usenet Downloader user manual](docs/USER_MANUAL.md) for setup, importing NZBs, managing downloads, and PAR2 recovery.
+
 ## Build and run
 
 Open `UsenetDownloader.csproj` in Visual Studio with the Windows App SDK workload, or run:

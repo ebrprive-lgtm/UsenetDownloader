@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1180" viewBox="0 0 1000 1180" role="img" aria-labelledby="title desc">
+  <title id="title">Usenet Downloader settings illustration</title>
+  <desc id="desc">Fictional NNTP server, download folder, concurrency, and PAR2 settings. No real credentials are shown.</desc>
+  <rect width="1000" height="1180" rx="18" fill="#f2f7dc"/>
+  <rect x="1" y="1" width="998" height="1178" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
+  <rect x="0" y="0" width="1000" height="62" rx="18" fill="#ffffff"/>
+  <path d="M0 44v18h1000V44" fill="#fff"/>
+  <text x="30" y="40" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600">Usenet Downloader - Settings</text>
+  <text x="42" y="105" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="650">Server and download settings</text>
+  <rect x="36" y="128" width="928" height="1008" rx="12" fill="#fff" stroke="#d2d8cc"/>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="66" y="170" fill="#343b34" font-size="13">Server name</text>
+    <rect x="64" y="180" width="872" height="48" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="210" fill="#202722" font-size="16">news.example.net</text>
+
+    <text x="66" y="257" fill="#343b34" font-size="13">Port</text>
+    <rect x="64" y="267" width="872" height="48" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="297" fill="#202722" font-size="16">563</text>
+
+    <rect x="66" y="337" width="20" height="20" rx="3" fill="#1676d2" stroke="#1467b4"/>
+    <path d="m71 347 4 4 7-9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="98" y="353" fill="#202722" font-size="15">Use TLS encryption</text>
+
+    <text x="66" y="397" fill="#343b34" font-size="13">Username (optional)</text>
+    <rect x="64" y="407" width="872" height="48" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="437" fill="#202722" font-size="16">demo-user</text>
+
+    <text x="66" y="484" fill="#343b34" font-size="13">Password</text>
+    <rect x="64" y="494" width="872" height="48" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="524" fill="#202722" font-size="16">********</text>
+    <text x="66" y="563" fill="#687168" font-size="12">Fictional placeholder only - enter your provider password in the app.</text>
+
+    <text x="66" y="608" fill="#202722" font-size="15" font-weight="600">Download folder</text>
+    <rect x="64" y="618" width="700" height="48" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="648" fill="#202722" font-size="14">C:\Users\Example\Downloads\Usenet</text>
+    <rect x="776" y="618" width="160" height="48" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
+    <text x="826" y="648" fill="#202722" font-size="15">Browse</text>
+
+    <text x="66" y="711" fill="#202722" font-size="15" font-weight="600">Connection limits</text>
+    <text x="66" y="744" fill="#343b34" font-size="13">Threads per download</text>
+    <rect x="64" y="754" width="872" height="43" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="781" fill="#202722" font-size="15">4</text>
+
+    <text x="66" y="827" fill="#343b34" font-size="13">Maximum server connections</text>
+    <rect x="64" y="837" width="872" height="43" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="864" fill="#202722" font-size="15">8</text>
+
+    <text x="66" y="910" fill="#343b34" font-size="13">Simultaneous downloads</text>
+    <rect x="64" y="920" width="872" height="43" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="947" fill="#202722" font-size="15">2</text>
+
+    <text x="66" y="995" fill="#343b34" font-size="13">PAR2 executable</text>
+    <rect x="64" y="1005" width="700" height="43" rx="5" fill="#fff" stroke="#9da79b"/>
+    <text x="80" y="1032" fill="#202722" font-size="15">par2.exe</text>
+    <rect x="776" y="1005" width="160" height="43" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
+    <text x="826" y="1032" fill="#202722" font-size="15">Browse</text>
+
+    <text x="66" y="1074" fill="#176d36" font-size="14" font-weight="600">Connection successful. (Example status)</text>
+    <rect x="64" y="1088" width="192" height="36" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
+    <text x="82" y="1112" fill="#202722" font-size="14">Test connection</text>
+    <rect x="266" y="1088" width="160" height="36" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
+    <text x="303" y="1112" fill="#202722" font-size="14">Save settings</text>
+  </g>
+</svg>
