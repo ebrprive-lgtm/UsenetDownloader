@@ -23,6 +23,10 @@ public sealed class WindowPlacementTracker : IDisposable
     private WindowPlacement _lastRestoredPlacement;
     private bool _disposed;
 
+    public (PointInt32 Position, SizeInt32 Size) LastRestoredBounds =>
+        (new PointInt32(_lastRestoredPlacement.X, _lastRestoredPlacement.Y),
+            new SizeInt32(_lastRestoredPlacement.Width, _lastRestoredPlacement.Height));
+
     private WindowPlacementTracker(AppWindow appWindow, string key, WindowPlacement initialPlacement)
     {
         _appWindow = appWindow;
@@ -153,8 +157,8 @@ public sealed class WindowPlacementTracker : IDisposable
     }
 
     private bool IsRestored() =>
-        _appWindow.Presenter is not OverlappedPresenter presenter
-        || presenter.State == OverlappedPresenterState.Restored;
+        _appWindow.Presenter is OverlappedPresenter presenter
+        && presenter.State == OverlappedPresenterState.Restored;
 
     private sealed record WindowPlacement(int X, int Y, int Width, int Height);
 }

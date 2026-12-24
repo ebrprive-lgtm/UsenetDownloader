@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -15,6 +18,7 @@ public sealed partial class MainPage : Page
 {
     private readonly NzbArchiveImportService _nzbArchiveImportService = new();
     private readonly RarExtractionService _rarExtractionService = new();
+    private WindowDragController? _windowDragController;
 
     public MainPageViewModel ViewModel => App.MainViewModel;
 
@@ -27,7 +31,9 @@ public sealed partial class MainPage : Page
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        _windowDragController = new WindowDragController(App.Window);
         await ViewModel.LoadAsync();
+        await ViewModel.CheckForUpdatesAsync();
     }
 
     private async void OnBrowseNzbClick(object sender, RoutedEventArgs e)
@@ -51,12 +57,73 @@ public sealed partial class MainPage : Page
     private void OnSettingsClick(object sender, RoutedEventArgs e) =>
         App.OpenSettingsWindow();
 
+    private void OnCloseApplicationClick(object sender, RoutedEventArgs e) =>
+        App.Window.Close();
+
+    private void OnWindowDragRegionPointerPressed(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerPressed(sender, e);
+
+    private void OnWindowDragRegionPointerMoved(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerMoved(sender, e);
+
+    private void OnWindowDragRegionPointerReleased(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerReleased(sender, e);
+
+    private void OnWindowDragRegionPointerCaptureLost(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerCaptureLost(sender, e);
+
+    private void OnWindowDragRegionDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (App.Window is MainWindow mainWindow)
+        {
+            mainWindow.ToggleFullScreen();
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnQueueDragRegionPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsInteractiveQueueSource(e.OriginalSource as DependencyObject)
+            && _windowDragController is not null)
+        {
+            _windowDragController.OnPointerPressed(sender, e);
+        }
+    }
+
+    private void OnQueueDragRegionPointerMoved(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerMoved(sender, e);
+
+    private void OnQueueDragRegionPointerReleased(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerReleased(sender, e);
+
+    private void OnQueueDragRegionPointerCaptureLost(object sender, PointerRoutedEventArgs e) =>
+        _windowDragController?.OnPointerCaptureLost(sender, e);
+
+    private bool IsInteractiveQueueSource(DependencyObject? source)
+    {
+        while (source is not null && source != QueueDragRegion)
+        {
+            if (source is ButtonBase
+                or PasswordBox
+                or ScrollBar
+                or Slider)
+            {
+                return true;
+            }
+
+            source = VisualTreeHelper.GetParent(source);
+        }
+
+        return false;
+    }
+
     private async void OnOpenDownloadFolderClick(object sender, RoutedEventArgs e)
     {
         try
         {
-            Directory.CreateDirectory(ViewModel.DownloadPath);
-            var folder = await StorageFolder.GetFolderFromPathAsync(ViewModel.DownloadPath);
+            Directory.CreateDirectory(ViewModel.Settings.Form.DownloadPath);
+            var folder = await StorageFolder.GetFolderFromPathAsync(ViewModel.Settings.Form.DownloadPath);
             if (!await Launcher.LaunchFolderAsync(folder))
             {
                 ViewModel.ReportMainStatus("Windows could not open the download folder.");
@@ -111,15 +178,21 @@ public sealed partial class MainPage : Page
         string? extractionFailure = null;
         if (string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase))
         {
+            var archiveName = Path.GetFileName(path);
+            ViewModel.LogEvent($"RAR extraction started: {archiveName}");
             try
             {
                 var extraction = await _rarExtractionService.TryExtractAsync(
                     path,
                     Path.GetFileNameWithoutExtension(entry.Name),
-                    ViewModel.GetArchivePasswords());
+                    ViewModel.Settings.GetArchivePasswords(),
+                    progress: new Progress<string>(status =>
+                        ViewModel.LogEvent($"{archiveName}: {status}")));
                 extractionFailure = extraction.FailureReason;
                 if (extraction.OutputDirectory is { } outputDirectory)
                 {
+                    ViewModel.LogEvent(
+                        $"RAR extraction completed: {archiveName} to {Path.GetFileName(outputDirectory)}");
                     try
                     {
                         var folder = await StorageFolder.GetFolderFromPathAsync(outputDirectory);
@@ -130,6 +203,7 @@ public sealed partial class MainPage : Page
                         }
 
                         extractionFailure = $"The files were extracted to '{outputDirectory}', but Windows could not open the folder.";
+                        ViewModel.LogEvent($"Could not open extracted folder for {archiveName}.");
                     }
                     catch (Exception exception) when (exception is IOException
                         or UnauthorizedAccessException
@@ -137,6 +211,7 @@ public sealed partial class MainPage : Page
                         or COMException)
                     {
                         extractionFailure = $"The files were extracted to '{outputDirectory}', but the folder could not be opened: {exception.Message}";
+                        ViewModel.LogEvent($"Could not open extracted folder for {archiveName}: {exception.Message}");
                     }
                 }
             }
@@ -149,6 +224,11 @@ public sealed partial class MainPage : Page
             {
                 extractionFailure = exception.Message;
             }
+
+            if (!string.IsNullOrWhiteSpace(extractionFailure))
+            {
+                ViewModel.LogEvent($"RAR extraction issue for {archiveName}: {extractionFailure}");
+            }
         }
 
         try
@@ -156,6 +236,11 @@ public sealed partial class MainPage : Page
             var file = await StorageFile.GetFileFromPathAsync(path);
             if (await Launcher.LaunchFileAsync(file))
             {
+                if (string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase))
+                {
+                    ViewModel.LogEvent($"Opened archive with default app: {Path.GetFileName(path)}");
+                }
+
                 CleanupArchiveFiles(entry);
             }
             else

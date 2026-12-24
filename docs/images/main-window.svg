@@ -1,22 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
   <title id="title">Usenet Downloader main window illustration</title>
-  <desc id="desc">A fictional main window showing the add, folder, and settings buttons; completed, active, and failed download cards; and a warning.</desc>
+  <desc id="desc">A fictional main window showing the add, folder, settings, and close buttons; completed, active, and failed download cards; and a warning.</desc>
   <rect width="1200" height="720" rx="18" fill="#f2f7dc"/>
   <rect x="1" y="1" width="1198" height="718" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
 
-  <text x="42" y="62" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="650">Usenet Downloader</text>
+  <rect x="42" y="22" width="40" height="40" rx="8" fill="#063b79"/>
+  <path d="M62 29v17m-7-7 7 7 7-7M53 49h18v6H53z" fill="none" stroke="#50d7ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="94" y="62" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="650">Usenet Downloader</text>
 
   <g font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#222">
-    <rect x="842" y="22" width="176" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
-    <path d="M863 36h15l7 7v15h-22zM878 36v8h7M868 49h11M868 54h8" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
-    <text x="893" y="52">Add NZB</text>
+    <rect x="790" y="22" width="176" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <path d="M811 36h15l7 7v15h-22zM826 36v8h7M816 49h11M816 54h8" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="841" y="52">Add NZB</text>
 
-    <rect x="1032" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
-    <path d="M1044 38h10l3 4h13v16h-26z" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="980" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <path d="M992 38h10l3 4h13v16h-26z" fill="none" stroke="#303630" stroke-width="1.8" stroke-linejoin="round"/>
 
-    <rect x="1100" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
-    <circle cx="1127" cy="46" r="7" fill="none" stroke="#303630" stroke-width="2"/>
-    <path d="M1127 33v5M1127 54v5M1114 46h5M1135 46h5M1118 37l4 4M1132 51l4 4M1136 37l-4 4M1122 51l-4 4" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+    <rect x="1048" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <circle cx="1075" cy="46" r="7" fill="none" stroke="#303630" stroke-width="2"/>
+    <path d="M1075 33v5M1075 54v5M1062 46h5M1083 46h5M1066 37l4 4M1080 51l4 4M1084 37l-4 4M1070 51l-4 4" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
+
+    <rect x="1116" y="22" width="54" height="48" rx="7" fill="#fff" stroke="#c6cbbd"/>
+    <path d="m1132 36 22 22m0-22-22 22" fill="none" stroke="#303630" stroke-width="2" stroke-linecap="round"/>
   </g>
 
   <g font-family="Segoe UI, Arial, sans-serif">

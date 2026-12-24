@@ -1,15 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1460" viewBox="0 0 1000 1460" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1460" viewBox="0 0 1200 1460" role="img" aria-labelledby="title desc">
   <title id="title">Usenet Downloader settings illustration</title>
-  <desc id="desc">Fictional settings grouped into Usenet server, downloads, archive extraction, and PAR2 recovery. All example values are fictitious.</desc>
-  <rect width="1000" height="1460" rx="18" fill="#f2f7dc"/>
-  <rect x="1" y="1" width="998" height="1458" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
-  <rect x="0" y="0" width="1000" height="62" rx="18" fill="#ffffff"/>
-  <path d="M0 44v18h1000V44" fill="#fff"/>
-  <text x="30" y="40" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600">Usenet Downloader - Settings</text>
-  <text x="42" y="105" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="650">Settings</text>
-  <rect x="36" y="128" width="928" height="1300" rx="12" fill="#fff" stroke="#d2d8cc"/>
+  <desc id="desc">Two-column settings layout with category navigation and fictional Usenet settings. Logging includes recent download and extraction events. All example values are fictitious.</desc>
+  <rect width="1200" height="1460" rx="18" fill="#f2f7dc"/>
+  <rect x="1" y="1" width="1198" height="1458" rx="17" fill="none" stroke="#c9d3b7" stroke-width="2"/>
+  <rect x="0" y="0" width="1200" height="62" rx="18" fill="#ffffff"/>
+  <path d="M0 44v18h1200V44" fill="#fff"/>
+  <text x="30" y="40" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600">Settings</text>
+  <rect x="1084" y="12" width="84" height="36" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
+  <text x="1104" y="36" fill="#202722" font-family="Segoe UI, Arial, sans-serif" font-size="14">Close</text>
+  <rect x="36" y="82" width="190" height="1346" rx="12" fill="#fff" stroke="#d2d8cc"/>
+  <rect x="44" y="94" width="174" height="42" rx="6" fill="#e8f0fb"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#202722">
+    <text x="58" y="120" font-weight="600">Usenet server</text>
+    <text x="58" y="169">Downloads</text>
+    <text x="58" y="218">Archive extraction</text>
+    <text x="58" y="267">PAR2 recovery</text>
+    <text x="58" y="316">Logging</text>
+  </g>
+  <rect x="250" y="82" width="914" height="1346" rx="12" fill="#fff" stroke="#d2d8cc"/>
 
-  <g font-family="Segoe UI, Arial, sans-serif">
+  <g transform="translate(220,0)" font-family="Segoe UI, Arial, sans-serif">
     <text x="64" y="168" fill="#202722" font-size="17" font-weight="650">Usenet server</text>
     <text x="66" y="203" fill="#343b34" font-size="13">Server name</text>
     <rect x="64" y="213" width="872" height="42" rx="5" fill="#fff" stroke="#9da79b"/>
@@ -70,7 +80,6 @@
     <text x="826" y="1307" fill="#202722" font-size="14">Browse</text>
     <text x="66" y="1342" fill="#176d36" font-size="13">Download par2cmdline for Windows</text>
 
-    <rect x="64" y="1370" width="160" height="36" rx="5" fill="#f8f9f7" stroke="#c9cec5"/>
-    <text x="102" y="1394" fill="#202722" font-size="14">Save settings</text>
+    <text x="66" y="1394" fill="#687168" font-size="13">Settings save automatically as you edit them.</text>
   </g>
 </svg>

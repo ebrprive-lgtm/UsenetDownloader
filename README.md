@@ -30,9 +30,10 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 3. Choose a download folder.
 4. Set the connection limits to values supported by your provider.
 5. Select **Test connection**. A successful result appears in green; a failure appears in red. Hover over the result to see the full reason.
-6. Select **Save settings**.
+Settings are saved automatically as you edit them. Use **Close** in the top-right corner when you are done.
 
-Settings are grouped into **Usenet server**, **Downloads**, **Archive extraction**, and **PAR2 recovery** categories.
+Settings use a two-column layout: choose **Usenet server**, **Downloads**, **Archive extraction**, **PAR2 recovery**, or **Logging** from the category list on the left.
+The **Logging** category shows NZB reading, file/progress stages, download outcomes, PAR2 checks, RAR extraction/password-attempt outcomes, and connection-test stages/errors for the current app session. Password values are never logged. Use **Clear** or **Copy**; the in-memory log keeps up to 500 recent entries.
 
 The illustration below uses made-up values. A common configuration pattern is TLS on port `563`, but providers differ; follow your provider's instructions.
 
@@ -87,6 +88,7 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 
 - **Progress bar and status** show the current activity for each NZB.
 - The current app version is shown in small text at the bottom-right of the window.
+- When GitHub has a newer stable release, a download link appears immediately to the left of the version. An internet connection is needed to check for updates.
 - **Green card** means the download completed. **Red card** means it failed or was cancelled. Active cards keep the neutral background.
 - **Warning text** appears in small text on the card, including when warnings occurred before a later failure. Hover over the summary for its full text when it is truncated.
 - Select the **X** on an active card to cancel it. Cancellation stops that download; it does not delete files already written.
@@ -94,6 +96,8 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 - Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened. For a downloaded `.rar`, the app tries each Archive password in Settings, extracts to a new folder beside the archive named after the original NZB filename (without its extension), and opens that folder. If extraction fails with every password, it opens the RAR with the default Windows app. After successfully opening an output from a successful download, the app removes that NZB's downloaded RAR parts and PAR/PAR2 files.
 - Select the **folder** button beside **Add NZB** to open the configured download folder.
 - Select the **gear** button to open Settings.
+- Drag the blank area beside the app name to move the window; double-click it to switch between full screen and windowed mode.
+- Select the **Close** button beside Settings to exit the app.
 
 The queue is kept for the current app session; it is not restored or resumed after the app closes. Keep the app open while downloads are running.
 
@@ -114,7 +118,7 @@ PAR2 recovery requires the external `par2cmdline` tool; it is not built into the
 1. Download the official [Parchive par2cmdline Windows release](https://github.com/Parchive/par2cmdline/releases/latest).
 2. Extract `par2.exe`.
 3. In Settings, browse to `par2.exe`, or leave the default if it is on `PATH`.
-4. Save settings. After an NZB download finishes, the app checks only the PAR2 sets downloaded by that NZB; leftover sets from other downloads are not retried.
+4. Browse to the executable; the setting is saved automatically. After an NZB download finishes, the app checks only the PAR2 sets downloaded by that NZB; leftover sets from other downloads are not retried.
 
 Recovery files are removed only after PAR2 reports successful verification or repair. If the tool is missing, the set is damaged, or there is not enough recovery data, the app keeps the recovery files and reports a warning. Opening an output from a successful download removes that download's remaining RAR/PAR files.
 

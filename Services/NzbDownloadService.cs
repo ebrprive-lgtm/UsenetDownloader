@@ -93,7 +93,7 @@ public sealed class NzbDownloadService
                     continue;
                 }
 
-                var outputPath = await CreateOutputFileAsync(settings.DownloadPath, file.Name, cancellationToken);
+                var outputPath = CreateOutputFile(settings.DownloadPath, file.Name, cancellationToken);
                 var outputCompleted = false;
                 try
                 {
@@ -237,7 +237,7 @@ public sealed class NzbDownloadService
         return true;
     }
 
-    private static Task<(string Path, FileStream Stream)> CreateOutputFileAsync(
+    private static (string Path, FileStream Stream) CreateOutputFile(
         string outputDirectory,
         string fileName,
         CancellationToken cancellationToken)
@@ -255,7 +255,7 @@ public sealed class NzbDownloadService
             try
             {
                 var stream = new FileStream(candidatePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
-                return Task.FromResult((candidatePath, stream));
+                return (candidatePath, stream);
             }
             catch (IOException) when (File.Exists(candidatePath))
             {

@@ -12,6 +12,7 @@ public sealed class SettingsStore
     private const string ArchivePasswordsUsername = "archive-passwords";
     private static readonly int CredentialNotFound = unchecked((int)0x80070490);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
 
     private readonly string _settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -46,26 +47,34 @@ public sealed class SettingsStore
         string archivePasswords,
         CancellationToken cancellationToken = default)
     {
-        var directory = Path.GetDirectoryName(_settingsPath)
-            ?? throw new InvalidOperationException("Could not determine the settings directory.");
-        Directory.CreateDirectory(directory);
-        var json = JsonSerializer.Serialize(settings, JsonOptions);
-        await File.WriteAllTextAsync(_settingsPath, json, cancellationToken);
-
-        var vault = new PasswordVault();
-        RemoveCredentials(vault, CredentialResource);
-        if (!string.IsNullOrEmpty(settings.Username) && !string.IsNullOrEmpty(password))
+        await _saveGate.WaitAsync(cancellationToken);
+        try
         {
-            vault.Add(new PasswordCredential(CredentialResource, settings.Username, password));
+            var directory = Path.GetDirectoryName(_settingsPath)
+                ?? throw new InvalidOperationException("Could not determine the settings directory.");
+            Directory.CreateDirectory(directory);
+            var json = JsonSerializer.Serialize(settings, JsonOptions);
+            await File.WriteAllTextAsync(_settingsPath, json, cancellationToken);
+
+            var vault = new PasswordVault();
+            RemoveCredentials(vault, CredentialResource);
+            if (!string.IsNullOrEmpty(settings.Username) && !string.IsNullOrEmpty(password))
+            {
+                vault.Add(new PasswordCredential(CredentialResource, settings.Username, password));
+            }
+
+            RemoveCredentials(vault, ArchivePasswordsResource);
+            if (!string.IsNullOrEmpty(archivePasswords))
+            {
+                vault.Add(new PasswordCredential(
+                    ArchivePasswordsResource,
+                    ArchivePasswordsUsername,
+                    archivePasswords));
+            }
         }
-
-        RemoveCredentials(vault, ArchivePasswordsResource);
-        if (!string.IsNullOrEmpty(archivePasswords))
+        finally
         {
-            vault.Add(new PasswordCredential(
-                ArchivePasswordsResource,
-                ArchivePasswordsUsername,
-                archivePasswords));
+            _saveGate.Release();
         }
     }
 

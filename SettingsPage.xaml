@@ -3,125 +3,194 @@
     x:Class="UsenetDownloader.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d">
+    xmlns:local="using:UsenetDownloader"
+    xmlns:converters="using:UsenetDownloader.Converters">
 
-    <Grid Padding="24" RowSpacing="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
+    <Page.Resources>
+        <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Page.Resources>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+    <Grid Padding="16" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="168" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <ListView
+            x:Name="CategoryList"
+            Grid.Column="0"
+            SelectionMode="Single"
+            SelectionChanged="OnCategorySelectionChanged">
+            <ListViewItem Content="Usenet server" Tag="{x:Bind local:SettingsCategory.Server}" />
+            <ListViewItem Content="Downloads" Tag="{x:Bind local:SettingsCategory.Downloads}" />
+            <ListViewItem Content="Archive extraction" Tag="{x:Bind local:SettingsCategory.Archive}" />
+            <ListViewItem Content="PAR2 recovery" Tag="{x:Bind local:SettingsCategory.Par2}" />
+            <ListViewItem Content="Logging" Tag="{x:Bind local:SettingsCategory.Logging}" />
+        </ListView>
+
+        <ScrollViewer
+            x:Name="SettingsScrollViewer"
+            Grid.Column="1"
+            VerticalScrollBarVisibility="Auto"
+            SizeChanged="OnSettingsScrollViewerSizeChanged">
             <Border
-                MaxWidth="680"
-                HorizontalAlignment="Center"
-                Padding="24"
+                x:Name="SettingsContentBorder"
+                Padding="20"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 CornerRadius="8">
-                <StackPanel Spacing="14">
-                    <TextBlock Text="Usenet server" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBox
-                        Header="Server name"
-                        PlaceholderText="news.provider.com"
-                        Text="{x:Bind ViewModel.ServerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBox
-                        Header="Port"
-                        PlaceholderText="563"
-                        Text="{x:Bind ViewModel.Port, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <CheckBox
-                        Content="Use TLS encryption"
-                        IsChecked="{x:Bind ViewModel.UseTls, Mode=TwoWay}" />
-                    <TextBox
-                        Header="Username (optional)"
-                        Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <PasswordBox
-                        x:Name="PasswordEditor"
-                        Header="Password"
-                        PasswordChanged="OnPasswordChanged" />
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0">
+                        <StackPanel x:Name="ServerPanel" Spacing="14" Visibility="Collapsed">
+                            <TextBlock Text="Usenet server" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBox
+                                Header="Server name"
+                                PlaceholderText="news.provider.com"
+                                Text="{x:Bind ViewModel.Form.ServerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                Header="Port"
+                                PlaceholderText="563"
+                                Text="{x:Bind ViewModel.Form.Port, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <CheckBox
+                                Content="Use TLS encryption"
+                                IsChecked="{x:Bind ViewModel.Form.UseTls, Mode=TwoWay}" />
+                            <TextBox
+                                Header="Username (optional)"
+                                Text="{x:Bind ViewModel.Form.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <PasswordBox
+                                x:Name="PasswordEditor"
+                                Header="Password"
+                                PasswordChanged="OnPasswordChanged" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Test connection" Command="{x:Bind ViewModel.TestConnectionCommand}" />
+                                <TextBlock
+                                    x:Name="ConnectionStatusText"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind ViewModel.ConnectionTestMessage, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionTestDetails, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Test connection" Command="{x:Bind ViewModel.TestConnectionCommand}" />
-                        <TextBlock
-                            x:Name="ConnectionStatusText"
-                            VerticalAlignment="Center"
-                            Text="{x:Bind ViewModel.ConnectionTestMessage, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionTestDetails, Mode=OneWay}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
+                        <StackPanel x:Name="DownloadsPanel" Spacing="14" Visibility="Collapsed">
+                            <TextBlock Text="Downloads" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="Download folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox IsReadOnly="True" Text="{x:Bind ViewModel.Form.DownloadPath, Mode=OneWay}" />
+                                <Button Grid.Column="1" Content="Browse" Click="OnBrowseFolderClick" />
+                            </Grid>
+                            <TextBlock Text="Connection limits" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBox
+                                Header="Threads per download"
+                                Text="{x:Bind ViewModel.Form.ConnectionsPerDownload, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                Header="Maximum server connections"
+                                Text="{x:Bind ViewModel.Form.MaxServerConnections, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                Header="Simultaneous downloads"
+                                Text="{x:Bind ViewModel.Form.SimultaneousDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
 
-                    <TextBlock Text="Downloads" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Download folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox IsReadOnly="True" Text="{x:Bind ViewModel.DownloadPath, Mode=OneWay}" />
-                        <Button Grid.Column="1" Content="Browse" Click="OnBrowseFolderClick" />
+                        <StackPanel x:Name="ArchivePanel" Spacing="14" Visibility="Collapsed">
+                            <TextBlock Text="Archive extraction" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBox
+                                Header="Archive passwords (one per line)"
+                                PlaceholderText="Enter archive passwords"
+                                Text="{x:Bind ViewModel.Form.ArchivePasswords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="96" />
+                            <TextBlock
+                                Text="When opening a downloaded RAR file, the app tries these passwords in order. Passwords are stored in Windows Password Vault."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Par2Panel" Spacing="14" Visibility="Collapsed">
+                            <TextBlock Text="PAR2 recovery" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    Header="PAR2 executable"
+                                    PlaceholderText="par2.exe"
+                                    Text="{x:Bind ViewModel.Form.Par2ExecutablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Browse"
+                                    VerticalAlignment="Bottom"
+                                    Click="OnBrowsePar2ExecutableClick" />
+                            </Grid>
+                            <HyperlinkButton
+                                Content="Download par2cmdline for Windows"
+                                NavigateUri="https://github.com/Parchive/par2cmdline/releases/latest"
+                                HorizontalAlignment="Left" />
+                            <TextBlock
+                                Text="Download the Windows ZIP, extract par2.exe, then browse to it above. Recovery files are kept if the tool is missing or repair fails."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="LoggingPanel" Spacing="14" Visibility="Collapsed">
+                            <TextBlock Text="Logging" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock
+                                Text="Recent download and RAR extraction events for this app session."
+                                TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    Content="Clear"
+                                    IsEnabled="{x:Bind MainViewModel.HasLogEntries, Mode=OneWay}"
+                                    Click="OnClearLogClick" />
+                                <Button
+                                    Content="Copy"
+                                    IsEnabled="{x:Bind MainViewModel.HasLogEntries, Mode=OneWay}"
+                                    Click="OnCopyLogClick" />
+                            </StackPanel>
+                            <Grid Height="440">
+                                <ListView
+                                    ItemsSource="{x:Bind MainViewModel.LogEntries, Mode=OneWay}"
+                                    SelectionMode="None"
+                                    ScrollViewer.VerticalScrollBarVisibility="Visible">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock
+                                                Text="{Binding}"
+                                                TextWrapping="NoWrap"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{Binding}"
+                                                FontFamily="Consolas"
+                                                FontSize="12" />
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Text="No log entries yet."
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Visibility="{x:Bind MainViewModel.HasLogEntries, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                            </Grid>
+                        </StackPanel>
                     </Grid>
-
-                    <TextBlock Text="Connection limits" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBox
-                        Header="Threads per download"
-                        Text="{x:Bind ViewModel.ConnectionsPerDownload, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBox
-                        Header="Maximum server connections"
-                        Text="{x:Bind ViewModel.MaxServerConnections, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBox
-                        Header="Simultaneous downloads"
-                        Text="{x:Bind ViewModel.SimultaneousDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                    <TextBlock Text="Archive extraction" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBox
-                        Header="Archive passwords (one per line)"
-                        PlaceholderText="Enter archive passwords"
-                        Text="{x:Bind ViewModel.ArchivePasswords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        AcceptsReturn="True"
-                        TextWrapping="Wrap"
-                        MinHeight="96" />
                     <TextBlock
-                        Text="When opening a downloaded RAR file, the app tries these passwords in order. Passwords are stored in Windows Password Vault."
-                        TextWrapping="Wrap"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-
-                    <TextBlock Text="PAR2 recovery" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox
-                            Header="PAR2 executable"
-                            PlaceholderText="par2.exe"
-                            Text="{x:Bind ViewModel.Par2ExecutablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button
-                            Grid.Column="1"
-                            Content="Browse"
-                            VerticalAlignment="Bottom"
-                            Click="OnBrowsePar2ExecutableClick" />
-                    </Grid>
-                    <HyperlinkButton
-                        Content="Download par2cmdline for Windows"
-                        NavigateUri="https://github.com/Parchive/par2cmdline/releases/latest"
-                        HorizontalAlignment="Left" />
-                    <TextBlock
-                        Text="Download the Windows ZIP, extract par2.exe, then browse to it above. Recovery files are kept if the tool is missing or repair fails."
-                        TextWrapping="Wrap"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Save settings" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
-                    </StackPanel>
-                    <TextBlock
+                        x:Name="SettingsStatusText"
+                        Grid.Row="1"
                         Text="{x:Bind ViewModel.SettingsStatus, Mode=OneWay}"
                         TextWrapping="Wrap"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+                </Grid>
             </Border>
         </ScrollViewer>
     </Grid>

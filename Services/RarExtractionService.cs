@@ -11,7 +11,8 @@ public sealed class RarExtractionService
         string archivePath,
         string outputFolderName,
         IReadOnlyList<string> passwords,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<string>? progress = null)
     {
         var fullArchivePath = Path.GetFullPath(archivePath);
         var safeOutputFolderName = Path.GetFileName(outputFolderName);
@@ -26,7 +27,7 @@ public sealed class RarExtractionService
             : passwords.Select(password => (string?)password).ToArray();
 
         return Task.Run(
-            () => TryExtract(fullArchivePath, safeOutputFolderName, passwordCandidates, cancellationToken),
+            () => TryExtract(fullArchivePath, safeOutputFolderName, passwordCandidates, cancellationToken, progress),
             cancellationToken);
     }
 
@@ -34,12 +35,17 @@ public sealed class RarExtractionService
         string archivePath,
         string outputFolderName,
         IReadOnlyList<string?> passwords,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<string>? progress)
     {
         string? lastFailure = null;
-        foreach (var password in passwords)
+        for (var passwordIndex = 0; passwordIndex < passwords.Count; passwordIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var password = passwords[passwordIndex];
+            progress?.Report(password is null
+                ? "Trying extraction without a password."
+                : $"Trying archive password {passwordIndex + 1} of {passwords.Count}.");
             var temporaryDirectory = GetTemporaryDirectory(archivePath);
             try
             {
@@ -48,6 +54,9 @@ public sealed class RarExtractionService
                     archivePath,
                     new ReaderOptions { Password = password ?? string.Empty });
                 archive.WriteToDirectory(temporaryDirectory, ExtractionOptions.SafeExtract);
+                progress?.Report(password is null
+                    ? "Extraction succeeded without a password."
+                    : $"Archive password attempt {passwordIndex + 1} succeeded.");
                 return (MoveToAvailableDirectory(temporaryDirectory, archivePath, outputFolderName), null);
             }
             catch (Exception exception) when (exception is SharpCompress.Common.CryptographicException
@@ -56,6 +65,9 @@ public sealed class RarExtractionService
                 or InvalidFormatException)
             {
                 lastFailure = exception.Message;
+                progress?.Report(password is null
+                    ? "Extraction without a password failed."
+                    : $"Archive password attempt {passwordIndex + 1} failed.");
             }
             finally
             {

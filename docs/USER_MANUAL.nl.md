@@ -30,9 +30,10 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 3. Kies een downloadmap.
 4. Stel de verbindingslimieten in volgens de voorwaarden van je provider.
 5. Kies **Test connection**. Een geslaagde test wordt groen weergegeven; een mislukte test rood. Beweeg de muis over het resultaat voor de volledige reden.
-6. Kies **Save settings**.
+Instellingen worden automatisch opgeslagen terwijl je ze wijzigt. Kies **Close** rechtsboven wanneer je klaar bent.
 
-De instellingen zijn gegroepeerd in de categorieën **Usenet-server**, **Downloads**, **Archief uitpakken** en **PAR2-herstel**.
+De instellingen hebben een indeling met twee kolommen: kies links **Usenet-server**, **Downloads**, **Archief uitpakken**, **PAR2-herstel** of **Logging**.
+In **Logging** staan NZB-inleesstappen, bestands- en voortgangsstappen, downloadresultaten, PAR2-controles, RAR-uitpak-/wachtwoordpogingen en stappen/fouten van verbindingstests van de huidige appsessie. Wachtwoorden zelf worden nooit gelogd. Gebruik **Clear** of **Copy**; het geheugenlogboek bewaart maximaal 500 recente gebeurtenissen.
 
 De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een veelgebruikte configuratie, maar dit verschilt per provider. Volg de instructies van je provider.
 
@@ -87,6 +88,7 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 
 - De **voortgangsbalk en status** tonen de huidige activiteit voor elke NZB.
 - De huidige appversie staat in kleine tekst rechtsonder in het venster.
+- Als GitHub een nieuwere stabiele release heeft, verschijnt er direct links van de versie een downloadlink. Voor het controleren op updates is een internetverbinding nodig.
 - Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt of geannuleerd. Actieve downloads hebben een neutrale achtergrond.
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
@@ -94,6 +96,8 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 - Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de bijbehorende gedownloade RAR-delen en PAR/PAR2-bestanden.
 - Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
 - Kies de **tandwielknop** om Settings te openen.
+- Sleep het lege gebied naast de appnaam om het venster te verplaatsen; dubbelklik daar om te wisselen tussen volledig scherm en venstermodus.
+- Kies de knop **Close** naast Settings om de app af te sluiten.
 
 De wachtrij wordt alleen tijdens de huidige appsessie bewaard; na het afsluiten wordt deze niet hersteld en worden downloads niet hervat. Laat de app open zolang downloads bezig zijn.
 
