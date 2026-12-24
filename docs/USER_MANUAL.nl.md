@@ -20,6 +20,7 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 | Importeren uit RAR | Sleep een `.rar`-archief naar de app om de NZB-bestanden erin toe te voegen. Andere bestanden in het archief worden genegeerd. |
 | Downloads volgen | Elke NZB in de wachtrij heeft een eigen status en voortgangskaart. |
 | Downloads beheren | Annuleer een actieve download, open een beschikbaar resultaatbestand of verwijder een afgeronde kaart. |
+| Gedownloade RAR-bestanden uitpakken | Probeer de wachtwoorden uit Settings op volgorde en open het archief met de standaardapp als geen ervan werkt. |
 | Bestanden herstellen | Configureer optioneel `par2.exe` om PAR2-sets te controleren en te herstellen. |
 
 ## 1. Configureer je NNTP-server
@@ -31,6 +32,8 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 5. Kies **Test connection**. Een geslaagde test wordt groen weergegeven; een mislukte test rood. Beweeg de muis over het resultaat voor de volledige reden.
 6. Kies **Save settings**.
 
+De instellingen zijn gegroepeerd in de categorieën **Usenet-server**, **Downloads**, **Archief uitpakken** en **PAR2-herstel**.
+
 De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een veelgebruikte configuratie, maar dit verschilt per provider. Volg de instructies van je provider.
 
 ![Illustratie van Settings met fictieve NNTP-gegevens](images/settings-window.svg)
@@ -41,6 +44,7 @@ De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een vee
 | **Port** | De NNTP-poort die je provider opgeeft. |
 | **Use TLS encryption** | Schakel versleutelde NNTP in als je provider dit vereist. |
 | **Username / Password** | Optionele accountgegevens. Het wachtwoord wordt gemaskeerd ingevoerd. |
+| **Archive passwords** | Optionele RAR-wachtwoorden, één per regel. Ze worden opgeslagen in Windows Password Vault. |
 | **Download folder** | Bestemming voor samengestelde bestanden en PAR2-herstelbestanden. |
 | **Threads per download** | Het maximale aantal artikel-downloadtaken voor één NZB tegelijk. |
 | **Maximum server connections** | Gedeelde limiet voor verbindingen over alle actieve NZB-downloads. |
@@ -74,7 +78,7 @@ Kies **Add NZB** in het hoofdvenster en selecteer een of meer NZB-bestanden.
 - NZB-bestanden uit een RAR-archief worden tijdelijk uitgepakt en verwijderd zodra de download is voltooid, geannuleerd of mislukt.
 - Om de uitpakgrootte te beperken, mag elk ingesloten NZB-bestand maximaal 32 MiB groot zijn. Alle ingesloten NZB-bestanden samen mogen maximaal 128 MiB per archief zijn. Beschadigde, versleutelde of te grote archieven geven een importfout.
 
-Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het downloadgebied. Nieuwe downloads komen bovenaan de lijst te staan.
+Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het downloadgebied. Ontbreekt de Usenet-server of het PAR2-programma, dan wordt dit vermeld en verschijnt er een knop **Open Settings**. NZB's toevoegen kan pas nadat een Usenet-server is ingesteld. Als `par2.exe` ontbreekt, wordt dat gemeld, maar downloads kunnen zonder PAR2-herstel gewoon worden toegevoegd. Nieuwe downloads komen bovenaan de lijst te staan.
 
 ## 3. De wachtrij volgen en beheren
 
@@ -85,7 +89,7 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
 - Kies de **X** op een afgeronde kaart om alleen de kaart uit de lijst te verwijderen. Het gedownloade bestand blijft staan.
-- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend.
+- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app.
 - Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
 - Kies de **tandwielknop** om Settings te openen.
 

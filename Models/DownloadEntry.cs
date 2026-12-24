@@ -6,12 +6,15 @@ public partial class DownloadEntry : ObservableObject
 {
     private readonly CancellationTokenSource _cancellation = new();
 
-    public DownloadEntry(string name)
+    public DownloadEntry(string name, string sourcePath)
     {
         Name = name;
+        SourcePath = sourcePath;
     }
 
     public string Name { get; }
+
+    public string SourcePath { get; }
 
     private double _progress;
     public double Progress
@@ -31,6 +34,7 @@ public partial class DownloadEntry : ObservableObject
                 OnPropertyChanged(nameof(IsActive));
                 OnPropertyChanged(nameof(IsSuccessful));
                 OnPropertyChanged(nameof(HasFailed));
+                OnPropertyChanged(nameof(IsCancelled));
             }
         }
     }
@@ -73,6 +77,8 @@ public partial class DownloadEntry : ObservableObject
     public bool IsSuccessful => Status is "Completed" or "Completed with warnings";
 
     public bool HasFailed => Status == "Failed";
+
+    public bool IsCancelled => Status == "Cancelled";
 
     public bool HasWarnings => !string.IsNullOrWhiteSpace(WarningsText);
 

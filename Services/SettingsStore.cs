@@ -8,6 +8,8 @@ namespace UsenetDownloader.Services;
 public sealed class SettingsStore
 {
     private const string CredentialResource = "UsenetDownloader";
+    private const string ArchivePasswordsResource = "UsenetDownloader.ArchivePasswords";
+    private const string ArchivePasswordsUsername = "archive-passwords";
     private static readonly int CredentialNotFound = unchecked((int)0x80070490);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -16,7 +18,8 @@ public sealed class SettingsStore
         "UsenetDownloader",
         "settings.json");
 
-    public async Task<(ServerSettings Settings, string Password)> LoadAsync(CancellationToken cancellationToken = default)
+    public async Task<(ServerSettings Settings, string Password, string ArchivePasswords)> LoadAsync(
+        CancellationToken cancellationToken = default)
     {
         ServerSettings settings;
         if (File.Exists(_settingsPath))
@@ -30,11 +33,18 @@ public sealed class SettingsStore
             settings = new ServerSettings();
         }
 
-        var password = string.IsNullOrEmpty(settings.Username) ? "" : ReadPassword(settings.Username);
-        return (settings, password);
+        var password = string.IsNullOrEmpty(settings.Username)
+            ? ""
+            : ReadCredential(CredentialResource, settings.Username);
+        var archivePasswords = ReadCredential(ArchivePasswordsResource, ArchivePasswordsUsername);
+        return (settings, password, archivePasswords);
     }
 
-    public async Task SaveAsync(ServerSettings settings, string password, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(
+        ServerSettings settings,
+        string password,
+        string archivePasswords,
+        CancellationToken cancellationToken = default)
     {
         var directory = Path.GetDirectoryName(_settingsPath)
             ?? throw new InvalidOperationException("Could not determine the settings directory.");
@@ -43,18 +53,27 @@ public sealed class SettingsStore
         await File.WriteAllTextAsync(_settingsPath, json, cancellationToken);
 
         var vault = new PasswordVault();
-        RemoveCredentials(vault);
+        RemoveCredentials(vault, CredentialResource);
         if (!string.IsNullOrEmpty(settings.Username) && !string.IsNullOrEmpty(password))
         {
             vault.Add(new PasswordCredential(CredentialResource, settings.Username, password));
         }
+
+        RemoveCredentials(vault, ArchivePasswordsResource);
+        if (!string.IsNullOrEmpty(archivePasswords))
+        {
+            vault.Add(new PasswordCredential(
+                ArchivePasswordsResource,
+                ArchivePasswordsUsername,
+                archivePasswords));
+        }
     }
 
-    private static string ReadPassword(string username)
+    private static string ReadCredential(string resource, string username)
     {
         try
         {
-            var credential = new PasswordVault().Retrieve(CredentialResource, username);
+            var credential = new PasswordVault().Retrieve(resource, username);
             credential.RetrievePassword();
             return credential.Password;
         }
@@ -64,11 +83,11 @@ public sealed class SettingsStore
         }
     }
 
-    private static void RemoveCredentials(PasswordVault vault)
+    private static void RemoveCredentials(PasswordVault vault, string resource)
     {
         try
         {
-            foreach (var credential in vault.FindAllByResource(CredentialResource))
+            foreach (var credential in vault.FindAllByResource(resource))
             {
                 vault.Remove(credential);
             }

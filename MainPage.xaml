@@ -21,6 +21,7 @@
         RowSpacing="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -69,7 +70,21 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="1" AllowDrop="True">
+        <Border
+            Grid.Row="1"
+            Padding="12"
+            BorderBrush="#FF707070"
+            BorderThickness="1"
+            CornerRadius="8"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            Visibility="{x:Bind ViewModel.HasMainStatus, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock
+                Text="{x:Bind ViewModel.MainStatus, Mode=OneWay}"
+                TextWrapping="Wrap"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Border>
+
+        <Grid Grid.Row="2" AllowDrop="True">
             <Grid>
                 <ListView
                     AllowDrop="True"
@@ -96,6 +111,11 @@
                                         CornerRadius="8"
                                         IsHitTestVisible="False"
                                         Visibility="{Binding HasFailed, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Border
+                                        Background="#FFFBE8E8"
+                                        CornerRadius="8"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding IsCancelled, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <Grid Padding="16" ColumnSpacing="14" RowSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -165,17 +185,29 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Spacing="8"
-                    IsHitTestVisible="False"
+                    AllowDrop="True"
+                    DragOver="OnDragOver"
+                    Drop="OnDrop"
                     Visibility="{x:Bind ViewModel.HasDownloads, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}">
                     <TextBlock
                         Text="No downloads queued"
                         Style="{StaticResource SubtitleTextBlockStyle}"
                         HorizontalTextAlignment="Center" />
                     <TextBlock
-                        Text="Drop NZB files here, or choose Add NZB to browse."
+                        Text="{x:Bind ViewModel.EmptyQueueInstructions, Mode=OneWay}"
                         Style="{StaticResource BodyTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         HorizontalTextAlignment="Center" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.MissingSettingsMessage, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasMissingSettings, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        HorizontalTextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <Button
+                        Content="Open Settings"
+                        Click="OnSettingsClick"
+                        Visibility="{x:Bind ViewModel.HasMissingSettings, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </StackPanel>
             </Grid>
         </Grid>

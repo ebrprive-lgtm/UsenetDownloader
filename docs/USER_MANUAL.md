@@ -20,6 +20,7 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 | Import from RAR | Drop a `.rar` archive to queue any `.nzb` entries inside it. Other archive contents are ignored. |
 | Track downloads | Each queued NZB has its own status and progress card. |
 | Control transfers | Cancel an active download, open an available output, or remove a finished card. |
+| Extract downloaded RARs | Try passwords from Settings in order, then open the archive with the default app if none work. |
 | Recover files | Optionally configure `par2.exe` to verify and repair PAR2 sets. |
 
 ## 1. Configure your NNTP server
@@ -31,6 +32,8 @@ Usenet Downloader reads NZB files, retrieves their articles over NNTP, and assem
 5. Select **Test connection**. A successful result appears in green; a failure appears in red. Hover over the result to see the full reason.
 6. Select **Save settings**.
 
+Settings are grouped into **Usenet server**, **Downloads**, **Archive extraction**, and **PAR2 recovery** categories.
+
 The illustration below uses made-up values. A common configuration pattern is TLS on port `563`, but providers differ; follow your provider's instructions.
 
 ![Illustration of Settings with fictional NNTP values](images/settings-window.svg)
@@ -41,6 +44,7 @@ The illustration below uses made-up values. A common configuration pattern is TL
 | **Port** | The NNTP port supplied by your provider. |
 | **Use TLS encryption** | Enable encrypted NNTP when required by your provider. |
 | **Username / Password** | Optional account credentials. The password is entered in a masked field. |
+| **Archive passwords** | Optional RAR passwords, one per line. Stored in Windows Password Vault. |
 | **Download folder** | Destination for assembled files and PAR2 recovery files. |
 | **Threads per download** | Maximum article workers used by one NZB at a time. |
 | **Maximum server connections** | Shared connection ceiling across all active NZB downloads. |
@@ -74,7 +78,7 @@ Select **Add NZB** in the main window and choose one or more NZB files.
 - NZBs inside a RAR are extracted to temporary staging folders and removed after their download finishes, is cancelled, or fails.
 - To keep archive extraction bounded, each embedded NZB is limited to 32 MiB and all embedded NZBs together are limited to 128 MiB per archive. Malformed, encrypted, or oversized archives report an import error.
 
-The empty queue shows a reminder in the center of the download area. New queue entries appear above older entries.
+The empty queue shows a reminder in the center of the download area. If the Usenet server or PAR2 executable is missing, it identifies the missing setting and provides an **Open Settings** button. Adding NZBs is blocked until a Usenet server is configured; a missing PAR2 executable is reported, but downloads can still be queued without PAR2 repair. New queue entries appear above older entries.
 
 ## 3. Monitor and control the queue
 
@@ -85,7 +89,7 @@ The empty queue shows a reminder in the center of the download area. New queue e
 - **Warning text** appears in small text on the card, including when warnings occurred before a later failure. Hover over the summary for its full text when it is truncated.
 - Select the **X** on an active card to cancel it. Cancellation stops that download; it does not delete files already written.
 - Select the **X** on a finished card to remove only the card from the list. It does not delete the downloaded output.
-- Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened.
+- Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened. For a downloaded `.rar`, the app tries each Archive password in Settings, extracts to a new folder beside the archive named after the original NZB filename (without its extension), and opens that folder. If extraction fails with every password, it opens the RAR with the default Windows app.
 - Select the **folder** button beside **Add NZB** to open the configured download folder.
 - Select the **gear** button to open Settings.
 

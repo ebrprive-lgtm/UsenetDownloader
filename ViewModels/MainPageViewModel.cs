@@ -19,9 +19,43 @@ public partial class MainPageViewModel : ObservableObject
     private readonly NzbDownloadService _downloadService = new();
     private readonly Par2RecoveryService _par2RecoveryService = new();
     private readonly SemaphoreSlim _downloadRecoveryGate = new(1, 1);
+    private readonly HashSet<string> _pendingNzbPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<DownloadEntry> Downloads { get; } = [];
     public bool HasDownloads => Downloads.Count > 0;
+    public string MissingSettingsMessage
+    {
+        get
+        {
+            var missingSettings = GetMissingSettings();
+            return missingSettings.Count == 0
+                ? ""
+                : $"Missing settings: {string.Join(", ", missingSettings)}.";
+        }
+    }
+
+    public bool HasMissingSettings => GetMissingSettings().Count > 0;
+
+    public string EmptyQueueInstructions
+    {
+        get
+        {
+            var instructions = new List<string>();
+            if (string.IsNullOrWhiteSpace(ServerName))
+            {
+                instructions.Add("Configure a Usenet server in Settings before adding NZB files.");
+            }
+
+            if (!Par2RecoveryService.IsExecutableAvailable(Par2ExecutablePath))
+            {
+                instructions.Add("PAR2 repair is unavailable until you configure par2.exe; NZB downloads can still be added.");
+            }
+
+            return instructions.Count == 0
+                ? "Drop NZB files here, or choose Add NZB to browse."
+                : string.Join(" ", instructions);
+        }
+    }
 
     public MainPageViewModel()
     {
@@ -32,7 +66,15 @@ public partial class MainPageViewModel : ObservableObject
     public string ServerName
     {
         get => _serverName;
-        set => SetProperty(ref _serverName, value);
+        set
+        {
+            if (SetProperty(ref _serverName, value))
+            {
+                OnPropertyChanged(nameof(MissingSettingsMessage));
+                OnPropertyChanged(nameof(HasMissingSettings));
+                OnPropertyChanged(nameof(EmptyQueueInstructions));
+            }
+        }
     }
 
     private string _port = "563";
@@ -54,6 +96,13 @@ public partial class MainPageViewModel : ObservableObject
     {
         get => _password;
         set => SetProperty(ref _password, value);
+    }
+
+    private string _archivePasswords = "";
+    public string ArchivePasswords
+    {
+        get => _archivePasswords;
+        set => SetProperty(ref _archivePasswords, value);
     }
 
     private bool _useTls = true;
@@ -97,7 +146,15 @@ public partial class MainPageViewModel : ObservableObject
     public string Par2ExecutablePath
     {
         get => _par2ExecutablePath;
-        set => SetProperty(ref _par2ExecutablePath, value);
+        set
+        {
+            if (SetProperty(ref _par2ExecutablePath, value))
+            {
+                OnPropertyChanged(nameof(MissingSettingsMessage));
+                OnPropertyChanged(nameof(HasMissingSettings));
+                OnPropertyChanged(nameof(EmptyQueueInstructions));
+            }
+        }
     }
 
     private string _settingsStatus = "Enter your provider details, then test the connection.";
@@ -106,6 +163,21 @@ public partial class MainPageViewModel : ObservableObject
         get => _settingsStatus;
         set => SetProperty(ref _settingsStatus, value);
     }
+
+    private string _mainStatus = "";
+    public string MainStatus
+    {
+        get => _mainStatus;
+        set
+        {
+            if (SetProperty(ref _mainStatus, value))
+            {
+                OnPropertyChanged(nameof(HasMainStatus));
+            }
+        }
+    }
+
+    public bool HasMainStatus => !string.IsNullOrWhiteSpace(MainStatus);
 
     private string _connectionTestMessage = "";
     public string ConnectionTestMessage
@@ -132,9 +204,10 @@ public partial class MainPageViewModel : ObservableObject
     {
         try
         {
-            var (settings, password) = await _settingsStore.LoadAsync();
+            var (settings, password, archivePasswords) = await _settingsStore.LoadAsync();
             ApplySettings(settings);
             Password = password;
+            ArchivePasswords = archivePasswords;
             _downloadService.UpdateLimits(settings);
         }
         catch (Exception exception) when (exception is IOException
@@ -148,11 +221,28 @@ public partial class MainPageViewModel : ObservableObject
 
     public void SetPassword(string password) => Password = password;
 
+    public IReadOnlyList<string> GetArchivePasswords() =>
+        ArchivePasswords.Split(
+            new[] { "\r\n", "\r", "\n" },
+            StringSplitOptions.RemoveEmptyEntries);
+
     public void SetDownloadPath(string path) => DownloadPath = path;
 
     public void SetPar2ExecutablePath(string path) => Par2ExecutablePath = path;
 
     public void ReportStatus(string message) => SettingsStatus = message;
+
+    public void ReportMainStatus(string message) => MainStatus = message;
+
+    public void NotifyAddNzbAttempt() => MainStatus = GetAddNzbNotice();
+
+    public bool IsNzbAlreadyQueued(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        return _pendingNzbPaths.Contains(fullPath)
+            || Downloads.Any(download =>
+                string.Equals(download.SourcePath, fullPath, StringComparison.OrdinalIgnoreCase));
+    }
 
     public void RemoveDownload(DownloadEntry entry) => Downloads.Remove(entry);
 
@@ -168,34 +258,80 @@ public partial class MainPageViewModel : ObservableObject
             return false;
         }
 
+        var acceptedFiles = new List<(NzbImportFile File, string SourcePath)>();
+        var duplicateNames = new List<string>();
+        var unsupportedNames = new List<string>();
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queuedPaths = Downloads
+            .Select(download => download.SourcePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        queuedPaths.UnionWith(_pendingNzbPaths);
+        foreach (var file in files)
+        {
+            if (!string.Equals(Path.GetExtension(file.Path), ".nzb", StringComparison.OrdinalIgnoreCase))
+            {
+                unsupportedNames.Add(file.DisplayName);
+                continue;
+            }
+
+            string sourcePath;
+            try
+            {
+                sourcePath = Path.GetFullPath(file.Path);
+            }
+            catch (Exception exception) when (exception is IOException
+                or ArgumentException
+                or NotSupportedException)
+            {
+                MainStatus = $"Could not add {file.DisplayName}: {exception.Message}";
+                return false;
+            }
+
+            if (queuedPaths.Contains(sourcePath) || !seenPaths.Add(sourcePath))
+            {
+                duplicateNames.Add(file.DisplayName);
+                continue;
+            }
+
+            acceptedFiles.Add((file, sourcePath));
+        }
+
+        if (acceptedFiles.Count == 0)
+        {
+            var messages = new List<string>();
+            if (duplicateNames.Count > 0)
+            {
+                messages.Add($"Skipped NZB file(s) already queued or completed: {string.Join(", ", duplicateNames)}.");
+            }
+
+            if (unsupportedNames.Count > 0)
+            {
+                messages.Add($"Skipped unsupported file(s): {string.Join(", ", unsupportedNames)}.");
+            }
+
+            MainStatus = messages.Count == 0 ? "No supported NZB files were selected." : string.Join(" ", messages);
+            return false;
+        }
+
         if (!TryBuildSettings(out var settings, out var error))
         {
             SettingsStatus = error;
+            MainStatus = BuildAddNzbValidationMessage(error);
             return false;
+        }
+
+        MainStatus = GetAddNzbNotice();
+        var reservedPaths = acceptedFiles.Select(file => file.SourcePath).ToArray();
+        foreach (var sourcePath in reservedPaths)
+        {
+            _pendingNzbPaths.Add(sourcePath);
         }
 
         try
         {
             Directory.CreateDirectory(settings.DownloadPath);
-            await _settingsStore.SaveAsync(settings, Password);
+            await _settingsStore.SaveAsync(settings, Password, ArchivePasswords);
             _downloadService.UpdateLimits(settings);
-
-            var acceptedFiles = new List<NzbImportFile>();
-            foreach (var file in files)
-            {
-                if (!string.Equals(Path.GetExtension(file.Path), ".nzb", StringComparison.OrdinalIgnoreCase))
-                {
-                    SettingsStatus = $"Skipped unsupported file: {file.DisplayName}";
-                    continue;
-                }
-
-                acceptedFiles.Add(file);
-            }
-
-            if (acceptedFiles.Count == 0)
-            {
-                return false;
-            }
 
             await _downloadRecoveryGate.WaitAsync();
             try
@@ -206,9 +342,9 @@ public partial class MainPageViewModel : ObservableObject
                     string? TemporaryDirectory,
                     DownloadEntry Entry,
                     Progress<DownloadProgress> Progress)>();
-                foreach (var file in acceptedFiles)
+                foreach (var (file, sourcePath) in acceptedFiles)
                 {
-                    var entry = new DownloadEntry(file.DisplayName);
+                    var entry = new DownloadEntry(file.DisplayName, sourcePath);
                     var progress = new Progress<DownloadProgress>(update =>
                     {
                         entry.Progress = update.Percentage;
@@ -248,14 +384,43 @@ public partial class MainPageViewModel : ObservableObject
                 _downloadRecoveryGate.Release();
             }
 
+            var statusMessages = new List<string>();
+            var addNotice = GetAddNzbNotice();
+            if (!string.IsNullOrWhiteSpace(addNotice))
+            {
+                statusMessages.Add(addNotice);
+            }
+
+            if (duplicateNames.Count > 0)
+            {
+                statusMessages.Add(
+                    $"Skipped NZB file(s) already queued or completed: {string.Join(", ", duplicateNames)}.");
+            }
+
+            if (unsupportedNames.Count > 0)
+            {
+                statusMessages.Add($"Skipped unsupported file(s): {string.Join(", ", unsupportedNames)}.");
+            }
+
+            MainStatus = string.Join(" ", statusMessages);
             return true;
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException
             or COMException)
         {
             SettingsStatus = $"Could not start the download: {exception.Message}";
+            MainStatus = SettingsStatus;
             return false;
+        }
+        finally
+        {
+            foreach (var sourcePath in reservedPaths)
+            {
+                _pendingNzbPaths.Remove(sourcePath);
+            }
         }
     }
 
@@ -270,9 +435,10 @@ public partial class MainPageViewModel : ObservableObject
 
         try
         {
-            await _settingsStore.SaveAsync(settings, Password);
+            await _settingsStore.SaveAsync(settings, Password, ArchivePasswords);
             _downloadService.UpdateLimits(settings);
             SettingsStatus = "Settings saved.";
+            MainStatus = "";
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
@@ -320,6 +486,53 @@ public partial class MainPageViewModel : ObservableObject
         ConnectionTestMessage = message;
         ConnectionTestDetails = details;
         ConnectionTestSucceeded = succeeded;
+    }
+
+    private List<string> GetMissingSettings()
+    {
+        var missingSettings = new List<string>();
+        if (string.IsNullOrWhiteSpace(ServerName))
+        {
+            missingSettings.Add("Usenet server");
+        }
+
+        if (!Par2RecoveryService.IsExecutableAvailable(Par2ExecutablePath))
+        {
+            missingSettings.Add("PAR2 executable");
+        }
+
+        return missingSettings;
+    }
+
+    private string GetAddNzbNotice()
+    {
+        var missingSettings = GetMissingSettings();
+        if (missingSettings.Count == 0)
+        {
+            return "";
+        }
+
+        if (string.IsNullOrWhiteSpace(ServerName))
+        {
+            var message = $"{MissingSettingsMessage} A Usenet server is required before downloads can be queued. Open Settings to configure it.";
+            if (!Par2RecoveryService.IsExecutableAvailable(Par2ExecutablePath))
+            {
+                message += " Without par2.exe, downloads can still run but PAR2 repair is unavailable.";
+            }
+
+            return message;
+        }
+
+        return $"{MissingSettingsMessage} NZB downloads can still be queued, but PAR2 repair will be unavailable until you configure it in Settings.";
+    }
+
+    private string BuildAddNzbValidationMessage(string error)
+    {
+        var missingSettings = GetMissingSettings();
+        var missingSettingsMessage = missingSettings.Count == 0
+            ? ""
+            : $"{MissingSettingsMessage} ";
+        return $"{missingSettingsMessage}Cannot add NZB files: {error} Open Settings to correct the configuration.";
     }
 
     private async Task RunDownloadAsync(
@@ -443,6 +656,7 @@ public partial class MainPageViewModel : ObservableObject
             {
                 recoveryResult = await _par2RecoveryService.ProcessDirectoryAsync(
                     settings.DownloadPath,
+                    entry.OutputPaths,
                     settings.Par2ExecutablePath,
                     recoveryProgress,
                     entry.CancellationToken);

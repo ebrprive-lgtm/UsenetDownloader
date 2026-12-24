@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Server and download settings" Style="{StaticResource SubtitleTextBlockStyle}" />
+        <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <Border
@@ -22,6 +22,7 @@
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 CornerRadius="8">
                 <StackPanel Spacing="14">
+                    <TextBlock Text="Usenet server" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBox
                         Header="Server name"
                         PlaceholderText="news.provider.com"
@@ -41,6 +42,17 @@
                         Header="Password"
                         PasswordChanged="OnPasswordChanged" />
 
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Test connection" Command="{x:Bind ViewModel.TestConnectionCommand}" />
+                        <TextBlock
+                            x:Name="ConnectionStatusText"
+                            VerticalAlignment="Center"
+                            Text="{x:Bind ViewModel.ConnectionTestMessage, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionTestDetails, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <TextBlock Text="Downloads" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="Download folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -62,6 +74,21 @@
                         Header="Simultaneous downloads"
                         Text="{x:Bind ViewModel.SimultaneousDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
+                    <TextBlock Text="Archive extraction" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBox
+                        Header="Archive passwords (one per line)"
+                        PlaceholderText="Enter archive passwords"
+                        Text="{x:Bind ViewModel.ArchivePasswords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        MinHeight="96" />
+                    <TextBlock
+                        Text="When opening a downloaded RAR file, the app tries these passwords in order. Passwords are stored in Windows Password Vault."
+                        TextWrapping="Wrap"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                    <TextBlock Text="PAR2 recovery" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -88,15 +115,8 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Test connection" Command="{x:Bind ViewModel.TestConnectionCommand}" />
                         <Button Content="Save settings" Command="{x:Bind ViewModel.SaveSettingsCommand}" />
                     </StackPanel>
-                    <TextBlock
-                        x:Name="ConnectionStatusText"
-                        Text="{x:Bind ViewModel.ConnectionTestMessage, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionTestDetails, Mode=OneWay}"
-                        TextWrapping="Wrap"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.SettingsStatus, Mode=OneWay}"
                         TextWrapping="Wrap"

@@ -15,11 +15,15 @@ public sealed class Par2RecoveryService
 
     public async Task<Par2RecoveryResult> ProcessDirectoryAsync(
         string directory,
+        IReadOnlyList<string> downloadedFiles,
         string executablePath,
         IProgress<DownloadProgress> progress,
         CancellationToken cancellationToken)
     {
-        var parFiles = Directory.EnumerateFiles(directory, "*.par2", SearchOption.TopDirectoryOnly)
+        var parFiles = downloadedFiles
+            .Where(path => string.Equals(Path.GetExtension(path), ".par2", StringComparison.OrdinalIgnoreCase))
+            .Where(File.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (parFiles.Length == 0)
         {
@@ -136,6 +140,20 @@ public sealed class Par2RecoveryService
         return new Par2RecoveryResult(summary.ToString(), failedSets.Count > 0 || cleanupWarnings.Count > 0);
     }
 
+    public static bool IsExecutableAvailable(string? executablePath)
+    {
+        try
+        {
+            return ResolveExecutable(executablePath) is not null;
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or NotSupportedException
+            or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     private static string? ResolveExecutable(string? executablePath)
     {
         var configuredPath = executablePath?.Trim() ?? "";
@@ -155,7 +173,39 @@ public sealed class Par2RecoveryService
         }
 
         var appLocalPath = Path.Combine(AppContext.BaseDirectory, configuredPath);
-        return File.Exists(appLocalPath) ? appLocalPath : configuredPath;
+        if (File.Exists(appLocalPath))
+        {
+            return appLocalPath;
+        }
+
+        var workingDirectoryPath = Path.Combine(Environment.CurrentDirectory, configuredPath);
+        if (File.Exists(workingDirectoryPath))
+        {
+            return Path.GetFullPath(workingDirectoryPath);
+        }
+
+        var searchPath = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(searchPath))
+        {
+            return null;
+        }
+
+        foreach (var directory in searchPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var trimmedDirectory = directory.Trim().Trim('"');
+            if (trimmedDirectory.Length == 0)
+            {
+                continue;
+            }
+
+            var candidate = Path.Combine(trimmedDirectory, configuredPath);
+            if (File.Exists(candidate))
+            {
+                return Path.GetFullPath(candidate);
+            }
+        }
+
+        return null;
     }
 
     private static async Task<Par2ProcessResult> RunRepairAsync(
