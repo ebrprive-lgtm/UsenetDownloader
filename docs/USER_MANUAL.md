@@ -74,6 +74,7 @@ Select **Add NZB** in the main window and choose one or more NZB files.
 ### Drag and drop
 
 - Drop `.nzb` files anywhere on the main window to queue them.
+- Dropping an NZB whose source path is already queued or completed does not create a duplicate download; the app reports that it was skipped.
 - Drop a `.rar` archive to find and queue its embedded `.nzb` files. The archive itself and all non-NZB entries are ignored.
 - NZBs inside a RAR are extracted to temporary staging folders and removed after their download finishes, is cancelled, or fails.
 - To keep archive extraction bounded, each embedded NZB is limited to 32 MiB and all embedded NZBs together are limited to 128 MiB per archive. Malformed, encrypted, or oversized archives report an import error.
@@ -85,11 +86,11 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 ![Illustration of success, active, and failed download cards using fictional filenames](images/main-window.svg)
 
 - **Progress bar and status** show the current activity for each NZB.
-- **Green card** means the download completed. **Red card** means it failed. Active and cancelled cards keep the neutral background.
+- **Green card** means the download completed. **Red card** means it failed or was cancelled. Active cards keep the neutral background.
 - **Warning text** appears in small text on the card, including when warnings occurred before a later failure. Hover over the summary for its full text when it is truncated.
 - Select the **X** on an active card to cancel it. Cancellation stops that download; it does not delete files already written.
 - Select the **X** on a finished card to remove only the card from the list. It does not delete the downloaded output.
-- Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened. For a downloaded `.rar`, the app tries each Archive password in Settings, extracts to a new folder beside the archive named after the original NZB filename (without its extension), and opens that folder. If extraction fails with every password, it opens the RAR with the default Windows app.
+- Select the **play** button to open the first available output using its Windows file association. Executable (`.exe`) and PAR2 files are not opened. For a downloaded `.rar`, the app tries each Archive password in Settings, extracts to a new folder beside the archive named after the original NZB filename (without its extension), and opens that folder. If extraction fails with every password, it opens the RAR with the default Windows app. After successfully opening an output from a successful download, the app removes that NZB's downloaded RAR parts and PAR/PAR2 files.
 - Select the **folder** button beside **Add NZB** to open the configured download folder.
 - Select the **gear** button to open Settings.
 
@@ -112,9 +113,9 @@ PAR2 recovery requires the external `par2cmdline` tool; it is not built into the
 1. Download the official [Parchive par2cmdline Windows release](https://github.com/Parchive/par2cmdline/releases/latest).
 2. Extract `par2.exe`.
 3. In Settings, browse to `par2.exe`, or leave the default if it is on `PATH`.
-4. Save settings. The app checks PAR2 sets after NZB downloads finish.
+4. Save settings. After an NZB download finishes, the app checks only the PAR2 sets downloaded by that NZB; leftover sets from other downloads are not retried.
 
-Recovery files are removed only after PAR2 reports successful verification or repair. If the tool is missing, the set is damaged, or there is not enough recovery data, the app keeps the recovery files and reports a warning.
+Recovery files are removed only after PAR2 reports successful verification or repair. If the tool is missing, the set is damaged, or there is not enough recovery data, the app keeps the recovery files and reports a warning. Opening an output from a successful download removes that download's remaining RAR/PAR files.
 
 ## Troubleshooting
 

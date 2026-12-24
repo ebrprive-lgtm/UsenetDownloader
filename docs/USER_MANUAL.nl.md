@@ -74,6 +74,7 @@ Kies **Add NZB** in het hoofdvenster en selecteer een of meer NZB-bestanden.
 ### Slepen en neerzetten
 
 - Sleep `.nzb`-bestanden ergens op het hoofdvenster om ze aan de wachtrij toe te voegen.
+- Een NZB waarvan het bronpad al in de wachtrij staat of eerder is toegevoegd, wordt niet opnieuw gedownload; de app meldt dat het bestand is overgeslagen.
 - Sleep een `.rar`-archief naar het venster om de NZB-bestanden erin te vinden en toe te voegen. Het archief zelf en alle andere bestanden worden genegeerd.
 - NZB-bestanden uit een RAR-archief worden tijdelijk uitgepakt en verwijderd zodra de download is voltooid, geannuleerd of mislukt.
 - Om de uitpakgrootte te beperken, mag elk ingesloten NZB-bestand maximaal 32 MiB groot zijn. Alle ingesloten NZB-bestanden samen mogen maximaal 128 MiB per archief zijn. Beschadigde, versleutelde of te grote archieven geven een importfout.
@@ -85,11 +86,11 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 ![Illustratie van geslaagde, actieve en mislukte downloads met fictieve bestandsnamen](images/main-window.svg)
 
 - De **voortgangsbalk en status** tonen de huidige activiteit voor elke NZB.
-- Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt. Actieve en geannuleerde downloads hebben een neutrale achtergrond.
+- Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt of geannuleerd. Actieve downloads hebben een neutrale achtergrond.
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
 - Kies de **X** op een afgeronde kaart om alleen de kaart uit de lijst te verwijderen. Het gedownloade bestand blijft staan.
-- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app.
+- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de bijbehorende gedownloade RAR-delen en PAR/PAR2-bestanden.
 - Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
 - Kies de **tandwielknop** om Settings te openen.
 
@@ -112,9 +113,9 @@ Voor PAR2-herstel is het externe programma `par2cmdline` nodig; dit is niet in d
 1. Download de officiële [Windows-release van Parchive par2cmdline](https://github.com/Parchive/par2cmdline/releases/latest).
 2. Pak `par2.exe` uit.
 3. Blader in Settings naar `par2.exe`, of laat de standaardwaarde staan als het programma via `PATH` beschikbaar is.
-4. Sla de instellingen op. De app controleert PAR2-sets nadat NZB-downloads zijn afgerond.
+4. Sla de instellingen op. Nadat een NZB-download is afgerond, controleert de app alleen de PAR2-sets die bij die NZB zijn gedownload. Achtergebleven sets van andere downloads worden niet opnieuw geprobeerd.
 
-Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of reparatie meldt. Als het programma ontbreekt, de set beschadigd is of er onvoldoende herstelgegevens zijn, bewaart de app de herstelbestanden en wordt er een waarschuwing getoond.
+Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of reparatie meldt. Als het programma ontbreekt, de set beschadigd is of er onvoldoende herstelgegevens zijn, bewaart de app de herstelbestanden en wordt er een waarschuwing getoond. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de resterende RAR/PAR-bestanden van die download.
 
 ## Problemen oplossen
 
