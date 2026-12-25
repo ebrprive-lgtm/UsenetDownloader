@@ -26,6 +26,8 @@ public partial class App : Application
 
     public static DownloadLogWindow? DownloadLogWindow { get; private set; }
 
+    public static string? UpdateStartupError { get; private set; }
+
     /// <summary>
     /// The native window handle (HWND). Use for file pickers,
     /// <c>DataTransferManager</c>, and any WinRT interop that requires
@@ -74,6 +76,29 @@ public partial class App : Application
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        var currentVersion = typeof(App).Assembly.GetName().Version
+            ?? throw new InvalidOperationException("The application assembly version is not defined.");
+        currentVersion = new Version(currentVersion.Major, currentVersion.Minor, Math.Max(currentVersion.Build, 0));
+        try
+        {
+            if (new UpdateLauncherService().TryLaunchNewerCachedUpdate(currentVersion))
+            {
+                Exit();
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception
+            or InvalidOperationException
+            or ArgumentException
+            or System.Security.SecurityException
+            or System.Runtime.InteropServices.COMException
+            or TimeoutException)
+        {
+            UpdateStartupError = $"Could not start the downloaded update: {exception.Message}";
+        }
+
         Window = new MainWindow();
         Window.Closed += (_, _) =>
         {

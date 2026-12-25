@@ -36,7 +36,9 @@ public sealed class DownloadHistoryStoreTests
                 ["movie.mkv"],
                 ["download started"],
                 Guid.NewGuid(),
-                "resume")
+                "resume",
+                SourceFingerprint: new string('A', 64),
+                ExtractedDirectories: ["extracted"])
         };
 
         store.Save(expected);
@@ -52,6 +54,8 @@ public sealed class DownloadHistoryStoreTests
         Assert.Equal(expected[0].LogEntries, restored.LogEntries);
         Assert.Equal(expected[0].Id, restored.Id);
         Assert.Equal(expected[0].ResumeDirectory, restored.ResumeDirectory);
+        Assert.Equal(expected[0].SourceFingerprint, restored.SourceFingerprint);
+        Assert.Equal(expected[0].ExtractedDirectories, restored.ExtractedDirectories);
         Assert.True(File.Exists(path));
         Assert.False(File.Exists($"{path}.tmp"));
     }

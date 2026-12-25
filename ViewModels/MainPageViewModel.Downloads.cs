@@ -10,13 +10,16 @@ namespace UsenetDownloader.ViewModels;
 public partial class MainPageViewModel
 {
     private readonly Par2RecoveryService _par2RecoveryService = new();
+    private readonly RarExtractionService _rarExtractionService = new();
     private readonly DiskSpacePreflightService _diskSpacePreflightService = new();
     private readonly WindowsNotificationService _notificationService = new();
     private readonly SemaphoreSlim _downloadRecoveryGate = new(1, 1);
+    private readonly SemaphoreSlim _nzbImportGate = new(1, 1);
     private readonly HashSet<string> _pendingNzbPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<DownloadEntry, QueuedDownload> _queuedDownloadJobs = [];
     private int _activeDownloadCount;
     private int _maximumSimultaneousDownloads = 2;
+    private bool _isQueuePaused;
 
     private sealed record QueuedDownload(
         string Path,
@@ -28,6 +31,15 @@ public partial class MainPageViewModel
     {
         _downloadService.UpdateLimits(settings);
         _maximumSimultaneousDownloads = settings.MaxSimultaneousDownloads;
+        _verifiedFileRetentionDays = settings.VerifiedFileRetentionDays;
+        _autoCleanupAbandonedData = settings.AutoCleanupAbandonedData;
+        _abandonedDataRetentionDays = settings.AbandonedDataRetentionDays;
+        OnPropertyChanged(nameof(VerifiedFileRetentionDays));
+        if (_downloadHistoryLoaded && _autoCleanupAbandonedData)
+        {
+            _ = RunAbandonedDataCleanupAsync();
+        }
+
         StartQueuedDownloads();
     }
 
@@ -39,6 +51,54 @@ public partial class MainPageViewModel
         return _pendingNzbPaths.Contains(fullPath)
             || Downloads.Any(download =>
                 string.Equals(download.SourcePath, fullPath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool CanPauseQueue =>
+        !_isQueuePaused && Downloads.Any(download => download.Status is "Queued" or "Downloading");
+
+    public bool CanResumeQueue => _isQueuePaused || Downloads.Any(download => download.IsPaused);
+
+    public void PauseAllDownloads()
+    {
+        if (!CanPauseQueue)
+        {
+            return;
+        }
+
+        _isQueuePaused = true;
+        foreach (var entry in Downloads.Where(download => download.Status == "Downloading"))
+        {
+            if (entry.Pause())
+            {
+                LogDownloadEvent(entry, "Download paused with the queue.");
+            }
+        }
+
+        OnPropertyChanged(nameof(CanPauseQueue));
+        OnPropertyChanged(nameof(CanResumeQueue));
+        MainStatus = "Download queue paused. Active downloads pause between article requests.";
+    }
+
+    public void ResumeAllDownloads()
+    {
+        if (!CanResumeQueue)
+        {
+            return;
+        }
+
+        _isQueuePaused = false;
+        foreach (var entry in Downloads.Where(download => download.IsPaused))
+        {
+            if (entry.Resume())
+            {
+                LogDownloadEvent(entry, "Download resumed with the queue.");
+            }
+        }
+
+        OnPropertyChanged(nameof(CanPauseQueue));
+        OnPropertyChanged(nameof(CanResumeQueue));
+        StartQueuedDownloads();
+        MainStatus = "Download queue resumed.";
     }
 
     public void RemoveDownload(DownloadEntry entry)
@@ -116,13 +176,64 @@ public partial class MainPageViewModel
         IEnumerable<NzbImportFile> imports,
         Func<string, Task<bool>>? confirmDiskSpaceWarning = null)
     {
+        await _nzbImportGate.WaitAsync();
+        try
+        {
+            return await AddNzbFilesCoreAsync(imports, confirmDiskSpaceWarning);
+        }
+        finally
+        {
+            _nzbImportGate.Release();
+        }
+    }
+
+    private async Task<bool> AddNzbFilesCoreAsync(
+        IEnumerable<NzbImportFile> imports,
+        Func<string, Task<bool>>? confirmDiskSpaceWarning)
+    {
         var files = imports.ToArray();
         if (files.Length == 0)
         {
             return false;
         }
 
-        var acceptedFiles = new List<(NzbImportFile File, string SourcePath)>();
+        var unqueuedImports = files.ToList();
+        var queuedStagingDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            return await AddNzbFilesPreparedAsync(
+                files,
+                confirmDiskSpaceWarning,
+                unqueuedImports,
+                queuedStagingDirectories);
+        }
+        finally
+        {
+            var importsToClean = unqueuedImports
+                .Where(file => !IsQueuedStagingDirectory(file.TemporaryDirectory, queuedStagingDirectories))
+                .ToArray();
+            try
+            {
+                NzbArchiveImportService.CleanupStagedFiles(importsToClean);
+            }
+            catch (Exception exception) when (exception is IOException
+                or UnauthorizedAccessException
+                or ArgumentException
+                or NotSupportedException)
+            {
+                MainStatus = $"Could not remove temporary files for skipped NZB imports: {exception.Message}";
+                LogEvent(MainStatus);
+            }
+        }
+    }
+
+    private async Task<bool> AddNzbFilesPreparedAsync(
+        IReadOnlyList<NzbImportFile> files,
+        Func<string, Task<bool>>? confirmDiskSpaceWarning,
+        List<NzbImportFile> unqueuedImports,
+        HashSet<string> queuedStagingDirectories)
+    {
+        var acceptedFiles = new List<(NzbImportFile File, string SourcePath, string Fingerprint)>();
         var duplicateNames = new List<string>();
         var unsupportedNames = new List<string>();
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -157,7 +268,7 @@ public partial class MainPageViewModel
                 continue;
             }
 
-            acceptedFiles.Add((file, sourcePath));
+            acceptedFiles.Add((file, sourcePath, ""));
         }
 
         if (acceptedFiles.Count == 0)
@@ -165,7 +276,8 @@ public partial class MainPageViewModel
             var messages = new List<string>();
             if (duplicateNames.Count > 0)
             {
-                messages.Add($"Skipped NZB file(s) already queued or completed: {string.Join(", ", duplicateNames)}.");
+                messages.Add(
+                    $"Skipped NZB file(s) already queued or completed (same path or content): {string.Join(", ", duplicateNames)}.");
             }
 
             if (unsupportedNames.Count > 0)
@@ -187,6 +299,52 @@ public partial class MainPageViewModel
         {
             Settings.ReportStatus(error);
             MainStatus = BuildAddNzbValidationMessage(error);
+            return false;
+        }
+
+        try
+        {
+            var knownFingerprints = new HashSet<string>(
+                Downloads
+                    .Select(download => download.SourceFingerprint)
+                    .Where(fingerprint => !string.IsNullOrWhiteSpace(fingerprint)),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var download in Downloads.Where(download =>
+                string.IsNullOrWhiteSpace(download.SourceFingerprint)
+                && File.Exists(download.SourcePath)))
+            {
+                var fingerprint = await NzbFingerprintService.ComputeAsync(download.SourcePath);
+                download.SetSourceFingerprint(fingerprint);
+                knownFingerprints.Add(fingerprint);
+            }
+
+            var fingerprintedFiles = new List<(NzbImportFile File, string SourcePath, string Fingerprint)>();
+            foreach (var (file, sourcePath, _) in acceptedFiles)
+            {
+                var fingerprint = await NzbFingerprintService.ComputeAsync(file.Path);
+                if (!knownFingerprints.Add(fingerprint))
+                {
+                    duplicateNames.Add(file.DisplayName);
+                    continue;
+                }
+
+                fingerprintedFiles.Add((file, sourcePath, fingerprint));
+            }
+
+            acceptedFiles = fingerprintedFiles;
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            MainStatus = $"Could not check the NZB file contents for duplicates: {exception.Message}";
+            return false;
+        }
+
+        if (acceptedFiles.Count == 0)
+        {
+            MainStatus = $"Skipped NZB file(s) already queued or completed (same path or content): {string.Join(", ", duplicateNames)}.";
             return false;
         }
 
@@ -223,14 +381,20 @@ public partial class MainPageViewModel
             try
             {
                 var queuedDownloads = new List<(
+                    NzbImportFile Import,
                     string Path,
                     string DisplayName,
                     DownloadEntry Entry)>();
-                foreach (var (file, sourcePath) in acceptedFiles)
+                foreach (var (file, sourcePath, fingerprint) in acceptedFiles)
                 {
-                    var entry = new DownloadEntry(file.DisplayName, sourcePath, file.TemporaryDirectory);
+                    var entry = new DownloadEntry(
+                        file.DisplayName,
+                        sourcePath,
+                        file.TemporaryDirectory,
+                        sourceFingerprint: fingerprint);
                     entry.EnsureResumeDirectory(settings.DownloadPath);
                     queuedDownloads.Add((
+                        file,
                         file.Path,
                         file.DisplayName,
                         entry));
@@ -259,6 +423,12 @@ public partial class MainPageViewModel
                             settings,
                             Settings.Form.Password,
                             IsRetry: false));
+                    unqueuedImports.Remove(download.Import);
+                    if (!string.IsNullOrWhiteSpace(download.Import.TemporaryDirectory))
+                    {
+                        queuedStagingDirectories.Add(
+                            Path.GetFullPath(download.Import.TemporaryDirectory));
+                    }
                 }
 
                 StartQueuedDownloads();
@@ -283,7 +453,7 @@ public partial class MainPageViewModel
             if (duplicateNames.Count > 0)
             {
                 statusMessages.Add(
-                    $"Skipped NZB file(s) already queued or completed: {string.Join(", ", duplicateNames)}.");
+                    $"Skipped NZB file(s) already queued or completed (same path or content): {string.Join(", ", duplicateNames)}.");
             }
 
             if (unsupportedNames.Count > 0)
@@ -312,6 +482,27 @@ public partial class MainPageViewModel
             {
                 _pendingNzbPaths.Remove(sourcePath);
             }
+        }
+    }
+
+    private static bool IsQueuedStagingDirectory(
+        string? directory,
+        IReadOnlySet<string> queuedStagingDirectories)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return false;
+        }
+
+        try
+        {
+            return queuedStagingDirectories.Contains(Path.GetFullPath(directory));
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or NotSupportedException
+            or PathTooLongException)
+        {
+            return false;
         }
     }
 
@@ -393,7 +584,7 @@ public partial class MainPageViewModel
 
     private void StartQueuedDownloads()
     {
-        while (_activeDownloadCount < _maximumSimultaneousDownloads)
+        while (!_isQueuePaused && _activeDownloadCount < _maximumSimultaneousDownloads)
         {
             var entry = Downloads.FirstOrDefault(download =>
                 download.Status == "Queued" && _queuedDownloadJobs.ContainsKey(download));
@@ -446,7 +637,11 @@ public partial class MainPageViewModel
 
             entry.Progress = update.Percentage;
             entry.ProgressText = update.Status;
-            if (update.Status.StartsWith("Discarding invalid saved checkpoint", StringComparison.Ordinal))
+            if (update.Status.StartsWith("Retrying ", StringComparison.Ordinal))
+            {
+                lastLoggedDownloadPhase = update.Status;
+            }
+            else if (update.Status.StartsWith("Discarding invalid saved checkpoint", StringComparison.Ordinal))
             {
                 LogDownloadEvent(entry, update.Status);
             }
@@ -542,7 +737,18 @@ public partial class MainPageViewModel
                     entry.EnsureResumeDirectory(settings.DownloadPath),
                     token => WaitWhilePausedOrOutsideScheduleAsync(entry, settings, token),
                     progress,
-                    entry.CancellationToken);
+                    entry.CancellationToken,
+                    retryMessage => App.DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (Downloads.Contains(entry))
+                        {
+                            LogDownloadEvent(entry, retryMessage);
+                        }
+                    }));
+                entry.RecordCompletedMetrics(
+                    result.CompletedDataBytes,
+                    result.TransferredBytes,
+                    result.ElapsedSeconds);
                 entry.Status = result.HasWarnings ? "Completed with warnings" : "Completed";
                 entry.Progress = 100;
                 entry.ProgressText = result.Summary;
@@ -578,6 +784,10 @@ public partial class MainPageViewModel
             if (!entry.CancellationToken.IsCancellationRequested)
             {
                 await TryRunPar2RecoveryAsync(entry, settings);
+                if (settings.AutoExtractRar && entry.IsSuccessful)
+                {
+                    await TryAutoExtractRarAsync(entry, settings);
+                }
             }
             else
             {
@@ -769,7 +979,8 @@ public partial class MainPageViewModel
                     entry.OutputPaths,
                     settings.Par2ExecutablePath,
                     recoveryProgress,
-                    entry.CancellationToken);
+                    entry.CancellationToken,
+                    settings.VerifiedFileRetentionDays);
             }
             catch (Exception exception) when (exception is IOException
                 or UnauthorizedAccessException
@@ -780,6 +991,15 @@ public partial class MainPageViewModel
                 recoveryResult = new Par2RecoveryResult(
                     $"PAR2 recovery could not be completed: {exception.Message} Recovery files were kept.",
                     true);
+            }
+
+            if (recoveryResult.VerifiedRecoveryFiles is { Count: > 0 } verifiedRecoveryFiles)
+            {
+                ScheduleVerifiedFileCleanup(
+                    entry,
+                    verifiedRecoveryFiles,
+                    settings.DownloadPath,
+                    settings.VerifiedFileRetentionDays);
             }
 
             if (!string.IsNullOrWhiteSpace(recoveryResult.Summary))
@@ -813,6 +1033,107 @@ public partial class MainPageViewModel
         finally
         {
             _downloadRecoveryGate.Release();
+        }
+    }
+
+    private async Task TryAutoExtractRarAsync(DownloadEntry entry, ServerSettings settings)
+    {
+        var archives = entry.OutputPaths
+            .Where(path => string.Equals(
+                Path.GetExtension(path),
+                ".rar",
+                StringComparison.OrdinalIgnoreCase))
+            .Where(File.Exists)
+            .GroupBy(
+                RarExtractionService.ResolveFirstVolumePath,
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToArray();
+        if (archives.Length == 0)
+        {
+            return;
+        }
+
+        var previousStatus = entry.Status;
+        var previousProgressText = entry.ProgressText;
+        var hadWarnings = entry.HasWarnings || previousStatus == "Completed with warnings";
+        var allArchivesExtracted = true;
+        var extractionFailures = new List<string>();
+        entry.Status = "Extracting";
+        foreach (var archivePath in archives)
+        {
+            var archiveName = Path.GetFileName(archivePath);
+            LogDownloadEvent(entry, $"Automatic RAR extraction started: {archiveName}");
+            try
+            {
+                var extraction = await _rarExtractionService.TryExtractAsync(
+                    archivePath,
+                    Path.GetFileNameWithoutExtension(entry.Name),
+                    Settings.GetArchivePasswords(),
+                    entry.CancellationToken,
+                    new Progress<string>(status => entry.ProgressText = $"{archiveName}: {status}"));
+                if (extraction.OutputDirectory is { } outputDirectory)
+                {
+                    entry.AddExtractedDirectory(outputDirectory);
+                    LogDownloadEvent(
+                        entry,
+                        $"Automatic RAR extraction completed: {archiveName} to {Path.GetFileName(outputDirectory)}");
+                }
+
+                if (!string.IsNullOrWhiteSpace(extraction.FailureReason))
+                {
+                    extractionFailures.Add($"{archiveName}: {extraction.FailureReason}");
+                }
+
+                if (extraction.OutputDirectory is null || !string.IsNullOrWhiteSpace(extraction.FailureReason))
+                {
+                    allArchivesExtracted = false;
+                }
+
+                entry.CancellationToken.ThrowIfCancellationRequested();
+                if (!string.IsNullOrWhiteSpace(extraction.FailureReason))
+                {
+                    hadWarnings = true;
+                    entry.AddWarning($"RAR extraction issue for {archiveName}: {extraction.FailureReason}");
+                    LogDownloadEvent(entry, $"Automatic RAR extraction warning for {archiveName}.");
+                }
+            }
+            catch (OperationCanceledException) when (entry.CancellationToken.IsCancellationRequested)
+            {
+                entry.Status = "Cancelled";
+                allArchivesExtracted = false;
+                entry.ProgressText = "Extraction cancelled; downloaded archives were kept.";
+                LogDownloadEvent(entry, "Automatic RAR extraction cancelled; downloaded archives were kept.");
+                return;
+            }
+            catch (Exception exception) when (exception is IOException
+                or UnauthorizedAccessException
+                or ArgumentException
+                or InvalidOperationException
+                or NotSupportedException
+                or COMException)
+            {
+                hadWarnings = true;
+                allArchivesExtracted = false;
+                extractionFailures.Add($"{archiveName}: {exception.Message}");
+                entry.AddWarning($"RAR extraction failed for {archiveName}: {exception.Message}");
+                LogDownloadEvent(entry, $"Automatic RAR extraction failed for {archiveName}: {exception.Message}");
+            }
+        }
+
+        entry.Status = hadWarnings ? "Completed with warnings" : "Completed";
+        entry.Progress = 100;
+        entry.ProgressText = hadWarnings
+            ? $"{previousProgressText} RAR extraction finished with warnings."
+            : $"{previousProgressText} RAR archives extracted.";
+        entry.SetExtractionFailure(string.Join(Environment.NewLine, extractionFailures));
+        if (allArchivesExtracted && settings.VerifiedFileRetentionDays > 0)
+        {
+            ScheduleVerifiedFileCleanup(
+                entry,
+                entry.OutputPaths.Where(IsRarArchiveFile),
+                settings.DownloadPath,
+                settings.VerifiedFileRetentionDays);
         }
     }
 

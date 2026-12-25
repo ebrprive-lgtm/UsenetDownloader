@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UsenetDownloader.Services;
 
 namespace UsenetDownloader.ViewModels;
 
@@ -14,8 +15,8 @@ public partial class MainPageViewModel
                 return;
             }
 
-            UpdateUri = newerRelease.Url;
-            UpdateLinkText = $"Download v{newerRelease.Version.ToString(3)}";
+            AvailableUpdate = newerRelease;
+            UpdateLinkText = $"Install v{newerRelease.Version}";
             HasUpdate = true;
         }
         catch (Exception exception) when (exception is HttpRequestException
@@ -29,4 +30,13 @@ public partial class MainPageViewModel
             }
         }
     }
+
+    public Task<GitHubRelease> GetLatestReleaseForUpdateAsync(CancellationToken cancellationToken = default) =>
+        _releaseService.GetLatestReleaseAsync(cancellationToken);
+
+    public Task<string> DownloadUpdateAsync(
+        GitHubRelease release,
+        IProgress<UpdateDownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        _releaseService.DownloadReleaseAsync(release, progress, cancellationToken);
 }

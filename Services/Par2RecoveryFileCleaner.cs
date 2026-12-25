@@ -14,41 +14,10 @@ internal static class Par2RecoveryFileCleaner
 
     internal static string? DeleteRecoverySetFiles(string directory, string indexFile)
     {
-        byte[]? setId;
-        try
+        var (filesToDelete, warning) = GetRecoverySetFiles(directory, indexFile);
+        if (warning is not null)
         {
-            setId = ReadSetId(indexFile);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return $"repair succeeded, but the PAR2 set could not be identified for safe cleanup: {exception.Message}";
-        }
-
-        if (setId is null)
-        {
-            return "repair succeeded, but the PAR2 set could not be identified for safe cleanup; files were kept.";
-        }
-
-        var filesToDelete = new List<string>();
-        try
-        {
-            foreach (var path in Directory.EnumerateFiles(directory, "*.par2", SearchOption.TopDirectoryOnly))
-            {
-                var candidateSetId = ReadSetId(path);
-                if (candidateSetId is not null && candidateSetId.AsSpan().SequenceEqual(setId))
-                {
-                    filesToDelete.Add(path);
-                }
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return $"repair succeeded, but recovery files could not be safely enumerated: {exception.Message}";
-        }
-
-        if (!filesToDelete.Contains(indexFile, StringComparer.OrdinalIgnoreCase))
-        {
-            return "repair succeeded, but the index file was not included in the matching PAR2 set; files were kept.";
+            return warning;
         }
 
         var failures = new List<string>();
@@ -67,6 +36,50 @@ internal static class Par2RecoveryFileCleaner
         return failures.Count == 0
             ? null
             : string.Join(", ", failures);
+    }
+
+    internal static (IReadOnlyList<string> Files, string? Warning) GetRecoverySetFiles(
+        string directory,
+        string indexFile)
+    {
+        byte[]? setId;
+        try
+        {
+            setId = ReadSetId(indexFile);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return ([], $"repair succeeded, but the PAR2 set could not be identified for safe cleanup: {exception.Message}");
+        }
+
+        if (setId is null)
+        {
+            return ([], "repair succeeded, but the PAR2 set could not be identified for safe cleanup; files were kept.");
+        }
+
+        var filesToDelete = new List<string>();
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(directory, "*.par2", SearchOption.TopDirectoryOnly))
+            {
+                var candidateSetId = ReadSetId(path);
+                if (candidateSetId is not null && candidateSetId.AsSpan().SequenceEqual(setId))
+                {
+                    filesToDelete.Add(path);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return ([], $"repair succeeded, but recovery files could not be safely enumerated: {exception.Message}");
+        }
+
+        if (!filesToDelete.Contains(indexFile, StringComparer.OrdinalIgnoreCase))
+        {
+            return ([], "repair succeeded, but the index file was not included in the matching PAR2 set; files were kept.");
+        }
+
+        return (filesToDelete, null);
     }
 
     private static byte[]? ReadSetId(string path)

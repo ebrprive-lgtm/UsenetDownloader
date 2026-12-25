@@ -24,13 +24,20 @@
     <Compile Include="..\Services\DownloadHistoryStore.cs" Link="Services\DownloadHistoryStore.cs" />
     <Compile Include="..\Services\DownloadSchedule.cs" Link="Services\DownloadSchedule.cs" />
     <Compile Include="..\Services\DiskSpacePreflightService.cs" Link="Services\DiskSpacePreflightService.cs" />
+    <Compile Include="..\Services\DiagnosticsExportService.cs" Link="Services\DiagnosticsExportService.cs" />
+    <Compile Include="..\Services\VerifiedFileRetentionService.cs" Link="Services\VerifiedFileRetentionService.cs" />
+    <Compile Include="..\Services\AbandonedDataCleanupService.cs" Link="Services\AbandonedDataCleanupService.cs" />
+    <Compile Include="..\Services\RelatedDownloadFilesService.cs" Link="Services\RelatedDownloadFilesService.cs" />
     <Compile Include="..\Services\GitHubReleaseService.cs" Link="Services\GitHubReleaseService.cs" />
+    <Compile Include="..\Services\UpdateLauncherService.cs" Link="Services\UpdateLauncherService.cs" />
+    <Compile Include="..\Services\UpdateStoragePath.cs" Link="Services\UpdateStoragePath.cs" />
     <Compile Include="..\Services\ISettingsStore.cs" Link="Services\ISettingsStore.cs" />
     <Compile Include="..\Services\NntpArticleUnavailableException.cs" Link="Services\NntpArticleUnavailableException.cs" />
     <Compile Include="..\Services\NntpConnection.cs" Link="Services\NntpConnection.cs" />
     <Compile Include="..\Services\NntpTransientFailureException.cs" Link="Services\NntpTransientFailureException.cs" />
     <Compile Include="..\Services\NzbArchiveImportService.cs" Link="Services\NzbArchiveImportService.cs" />
     <Compile Include="..\Services\NzbDownloadService.cs" Link="Services\NzbDownloadService.cs" />
+    <Compile Include="..\Services\NzbFingerprintService.cs" Link="Services\NzbFingerprintService.cs" />
     <Compile Include="..\Services\NzbParser.cs" Link="Services\NzbParser.cs" />
     <Compile Include="..\Services\Par2ExecutableResolver.cs" Link="Services\Par2ExecutableResolver.cs" />
     <Compile Include="..\Services\Par2ProcessRunner.cs" Link="Services\Par2ProcessRunner.cs" />

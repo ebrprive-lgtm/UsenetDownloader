@@ -14,4 +14,10 @@ public sealed record DownloadHistoryItem(
     Guid Id = default,
     string? ResumeDirectory = null,
     int RetryableSegmentCount = 0,
-    string MetricsText = "");
+    string MetricsText = "",
+    string? SourceFingerprint = null,
+    string[]? ExtractedDirectories = null,
+    long CompletedDataBytes = 0,
+    double CompletedElapsedSeconds = 0,
+    long CompletedTransferBytes = 0,
+    string ExtractionFailureDetails = "");

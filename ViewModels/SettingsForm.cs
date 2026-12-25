@@ -76,6 +76,34 @@ public partial class SettingsForm : ObservableObject
         set => SetProperty(ref _simultaneousDownloads, value);
     }
 
+    private string _maxTransientArticleRetries = "2";
+    public string MaxTransientArticleRetries
+    {
+        get => _maxTransientArticleRetries;
+        set => SetProperty(ref _maxTransientArticleRetries, value);
+    }
+
+    private string _retryBackoffBaseSeconds = "1";
+    public string RetryBackoffBaseSeconds
+    {
+        get => _retryBackoffBaseSeconds;
+        set => SetProperty(ref _retryBackoffBaseSeconds, value);
+    }
+
+    private bool _autoCleanupAbandonedData;
+    public bool AutoCleanupAbandonedData
+    {
+        get => _autoCleanupAbandonedData;
+        set => SetProperty(ref _autoCleanupAbandonedData, value);
+    }
+
+    private string _abandonedDataRetentionDays = "30";
+    public string AbandonedDataRetentionDays
+    {
+        get => _abandonedDataRetentionDays;
+        set => SetProperty(ref _abandonedDataRetentionDays, value);
+    }
+
     private string _maxDownloadSpeedKilobytesPerSecond = "0";
     public string MaxDownloadSpeedKilobytesPerSecond
     {
@@ -111,10 +139,31 @@ public partial class SettingsForm : ObservableObject
         set => SetProperty(ref _showCompletionNotifications, value);
     }
 
+    private bool _autoResumeInterruptedDownloads = true;
+    public bool AutoResumeInterruptedDownloads
+    {
+        get => _autoResumeInterruptedDownloads;
+        set => SetProperty(ref _autoResumeInterruptedDownloads, value);
+    }
+
+    private bool _autoExtractRar;
+    public bool AutoExtractRar
+    {
+        get => _autoExtractRar;
+        set => SetProperty(ref _autoExtractRar, value);
+    }
+
     private string _par2ExecutablePath = "par2.exe";
     public string Par2ExecutablePath
     {
         get => _par2ExecutablePath;
         set => SetProperty(ref _par2ExecutablePath, value);
+    }
+
+    private string _verifiedFileRetentionDays = "0";
+    public string VerifiedFileRetentionDays
+    {
+        get => _verifiedFileRetentionDays;
+        set => SetProperty(ref _verifiedFileRetentionDays, value);
     }
 }

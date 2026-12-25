@@ -2,11 +2,37 @@ using SharpCompress.Archives;
 using SharpCompress.Archives.Rar;
 using SharpCompress.Common;
 using SharpCompress.Readers;
+using System.Text.RegularExpressions;
 
 namespace UsenetDownloader.Services;
 
 public sealed class RarExtractionService
 {
+    private static readonly Regex MultipartRarVolume = new(
+        @"^(?<stem>.+)\.part(?<part>\d+)\.rar$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static string ResolveFirstVolumePath(string archivePath)
+    {
+        var fullPath = Path.GetFullPath(archivePath);
+        var match = MultipartRarVolume.Match(Path.GetFileName(fullPath));
+        if (!match.Success)
+        {
+            return fullPath;
+        }
+
+        var partNumber = match.Groups["part"].Value;
+        var normalizedPartNumber = partNumber.TrimStart('0');
+        if (normalizedPartNumber.Length == 0 || normalizedPartNumber == "1")
+        {
+            return fullPath;
+        }
+
+        var firstPartNumber = $"{new string('0', partNumber.Length - 1)}1";
+        var firstVolumeName = $"{match.Groups["stem"].Value}.part{firstPartNumber}.rar";
+        return Path.Combine(Path.GetDirectoryName(fullPath)!, firstVolumeName);
+    }
+
     public Task<(string? OutputDirectory, string? FailureReason)> TryExtractAsync(
         string archivePath,
         string outputFolderName,
@@ -42,6 +68,21 @@ public sealed class RarExtractionService
         for (var passwordIndex = 0; passwordIndex < passwords.Count; passwordIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var firstVolumePath = ResolveFirstVolumePath(archivePath);
+            if (!File.Exists(firstVolumePath))
+            {
+                var message = string.Equals(firstVolumePath, archivePath, StringComparison.OrdinalIgnoreCase)
+                    ? $"The RAR archive '{Path.GetFileName(archivePath)}' could not be found."
+                    : $"The first RAR volume '{Path.GetFileName(firstVolumePath)}' is missing. Download or select part 1 before extracting.";
+                progress?.Report(message);
+                return (null, message);
+            }
+
+            if (!string.Equals(firstVolumePath, archivePath, StringComparison.OrdinalIgnoreCase))
+            {
+                progress?.Report($"Starting extraction from the first RAR volume: {Path.GetFileName(firstVolumePath)}.");
+            }
+
             var password = passwords[passwordIndex];
             progress?.Report(password is null
                 ? "Trying extraction without a password."
@@ -51,7 +92,7 @@ public sealed class RarExtractionService
             {
                 Directory.CreateDirectory(temporaryDirectory);
                 using var archive = RarArchive.OpenArchive(
-                    archivePath,
+                    firstVolumePath,
                     new ReaderOptions { Password = password ?? string.Empty });
                 var extraction = ExtractEntries(archive, temporaryDirectory, cancellationToken, progress);
                 if (extraction.ExtractedFileCount == 0)
@@ -63,7 +104,7 @@ public sealed class RarExtractionService
 
                 var outputDirectory = MoveToAvailableDirectory(
                     temporaryDirectory,
-                    archivePath,
+                    firstVolumePath,
                     outputFolderName);
                 var successMessage = extraction.Warning is null
                     ? password is null
@@ -73,10 +114,12 @@ public sealed class RarExtractionService
                 progress?.Report(successMessage);
                 return (outputDirectory, extraction.Warning);
             }
-            catch (IncompleteArchiveException exception)
+            catch (Exception exception) when (exception is IncompleteArchiveException or ArchiveOperationException)
             {
-                lastFailure = $"The RAR archive is incomplete: {exception.Message}";
-                progress?.Report("The archive is incomplete; opening it with the default app may recover more files.");
+                lastFailure = exception is IncompleteArchiveException
+                    ? $"The RAR archive is incomplete: {exception.Message}"
+                    : $"The RAR archive could not be fully extracted: {exception.Message}";
+                progress?.Report("The archive is incomplete or damaged; opening it with the default app may recover more files.");
                 if (Directory.Exists(temporaryDirectory)
                     && Directory.EnumerateFiles(
                         temporaryDirectory,
@@ -85,7 +128,7 @@ public sealed class RarExtractionService
                 {
                     var outputDirectory = MoveToAvailableDirectory(
                         temporaryDirectory,
-                        archivePath,
+                        firstVolumePath,
                         outputFolderName);
                     return (outputDirectory, lastFailure);
                 }
@@ -155,7 +198,7 @@ public sealed class RarExtractionService
                     extractedFileCount++;
                 }
             }
-            catch (IncompleteArchiveException exception)
+            catch (Exception exception) when (exception is IncompleteArchiveException or ArchiveOperationException)
             {
                 incompleteEntryCount++;
                 var entryName = entry.Key ?? "unnamed entry";
@@ -164,7 +207,7 @@ public sealed class RarExtractionService
                     skippedEntries.Add($"{entryName}: {exception.Message}");
                 }
 
-                progress?.Report($"Skipped incomplete RAR entry: {entryName}.");
+                progress?.Report($"Skipped incomplete or damaged RAR entry: {entryName}.");
             }
             finally
             {

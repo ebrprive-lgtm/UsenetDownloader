@@ -3,10 +3,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-    <Version>1.0.4</Version>
-    <AssemblyVersion>1.0.4.0</AssemblyVersion>
-    <FileVersion>1.0.4.0</FileVersion>
-    <InformationalVersion>1.0.4</InformationalVersion>
+    <Version>1.0.5</Version>
+    <AssemblyVersion>1.0.5.0</AssemblyVersion>
+    <FileVersion>1.0.5.0</FileVersion>
+    <InformationalVersion>1.0.5</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RootNamespace>UsenetDownloader</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -20,6 +20,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="CHANGELOG.md" LogicalName="UsenetDownloader.CHANGELOG.md" />
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="Assets\SplashScreen.scale-200.png" />
@@ -69,15 +73,22 @@
     <Compile Remove="Services\ConcurrencyLimiter.cs" />
     <Compile Remove="Services\BandwidthThrottle.cs" />
     <Compile Remove="Services\DiskSpacePreflightService.cs" />
+    <Compile Remove="Services\DiagnosticsExportService.cs" />
+    <Compile Remove="Services\VerifiedFileRetentionService.cs" />
+    <Compile Remove="Services\AbandonedDataCleanupService.cs" />
+    <Compile Remove="Services\RelatedDownloadFilesService.cs" />
     <Compile Remove="Services\DownloadHistoryStore.cs" />
     <Compile Remove="Services\DownloadSchedule.cs" />
     <Compile Remove="Services\GitHubReleaseService.cs" />
+    <Compile Remove="Services\UpdateLauncherService.cs" />
+    <Compile Remove="Services\UpdateStoragePath.cs" />
     <Compile Remove="Services\ISettingsStore.cs" />
     <Compile Remove="Services\NntpArticleUnavailableException.cs" />
     <Compile Remove="Services\NntpConnection.cs" />
     <Compile Remove="Services\NntpTransientFailureException.cs" />
     <Compile Remove="Services\NzbArchiveImportService.cs" />
     <Compile Remove="Services\NzbDownloadService.cs" />
+    <Compile Remove="Services\NzbFingerprintService.cs" />
     <Compile Remove="Services\NzbParser.cs" />
     <Compile Remove="Services\Par2ExecutableResolver.cs" />
     <Compile Remove="Services\Par2ProcessRunner.cs" />

@@ -96,6 +96,13 @@
                             <TextBox
                                 Header="Simultaneous downloads"
                                 Text="{x:Bind ViewModel.Form.SimultaneousDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Transient NNTP retries" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBox
+                                Header="Maximum automatic retries per article (0-10)"
+                                Text="{x:Bind ViewModel.Form.MaxTransientArticleRetries, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                Header="Initial retry backoff (0-60 seconds; doubles up to 5 minutes)"
+                                Text="{x:Bind ViewModel.Form.RetryBackoffBaseSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="Bandwidth and schedule" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBox
                                 Header="Maximum download speed (KB/s; 0 = unlimited)"
@@ -124,10 +131,49 @@
                             <CheckBox
                                 Content="Show desktop notifications when downloads finish or fail"
                                 IsChecked="{x:Bind ViewModel.Form.ShowCompletionNotifications, Mode=TwoWay}" />
+                            <CheckBox
+                                Content="Automatically resume unfinished downloads when the app starts"
+                                IsChecked="{x:Bind ViewModel.Form.AutoResumeInterruptedDownloads, Mode=TwoWay}" />
+                            <TextBlock
+                                Text="Resuming is delayed until the configured Usenet server passes its startup connection test. If the test fails, downloads stay available to retry."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBox
+                                Header="Verified-file retention (days; 0 = current cleanup)"
+                                Text="{x:Bind ViewModel.Form.VerifiedFileRetentionDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock
+                                Text="When enabled, keep PAR2 files until this period has passed after successful verification, and keep RAR volumes until after successful extraction. Cleanup is retried when the app starts."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="Abandoned temporary and resume data" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <CheckBox
+                                Content="Automatically remove untracked temporary and resume folders"
+                                IsChecked="{x:Bind ViewModel.Form.AutoCleanupAbandonedData, Mode=TwoWay}" />
+                            <TextBox
+                                Header="Minimum abandoned-data age (days; 1-3650)"
+                                Text="{x:Bind ViewModel.Form.AbandonedDataRetentionDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock
+                                Text="Active downloads and folders referenced by download history are protected. Preview the matching folders before deleting them manually; automatic cleanup runs at startup and hourly when enabled."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Button
+                                Content="Preview abandoned folders"
+                                Click="OnPreviewAbandonedDataCleanupClick" />
                         </StackPanel>
 
                         <StackPanel x:Name="ArchivePanel" Spacing="14" Visibility="Collapsed">
                             <TextBlock Text="Archive extraction" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <CheckBox
+                                Content="Automatically extract downloaded RAR archives"
+                                IsChecked="{x:Bind ViewModel.Form.AutoExtractRar, Mode=TwoWay}" />
+                            <TextBlock
+                                Text="Extraction runs after PAR2 processing. Downloaded archives are kept, and extraction issues are shown as warnings."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBox
                                 Header="Archive passwords (one per line)"
                                 PlaceholderText="Enter archive passwords"
@@ -185,6 +231,10 @@
                                     Content="Copy"
                                     IsEnabled="{x:Bind MainViewModel.HasLogEntries, Mode=OneWay}"
                                     Click="OnCopyLogClick" />
+                                <Button
+                                    Content="Export diagnostics"
+                                    Click="OnExportDiagnosticsClick"
+                                    ToolTipService.ToolTip="Save recent logs and connection validation details to a redacted ZIP bundle" />
                             </StackPanel>
                             <Grid Height="440">
                                 <ListView

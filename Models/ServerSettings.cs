@@ -11,10 +11,19 @@ public sealed class ServerSettings
     public int ConnectionsPerDownload { get; set; } = 4;
     public int MaxServerConnections { get; set; } = 8;
     public int MaxSimultaneousDownloads { get; set; } = 2;
+    public int MaxTransientArticleRetries { get; set; } = 2;
+    public int RetryBackoffBaseSeconds { get; set; } = 1;
+    public bool AutoCleanupAbandonedData { get; set; }
+    public int AbandonedDataRetentionDays { get; set; } = 30;
     public int MaxDownloadSpeedKilobytesPerSecond { get; set; }
     public bool UseDownloadSchedule { get; set; }
     public string DownloadScheduleStart { get; set; } = "22:00";
     public string DownloadScheduleEnd { get; set; } = "07:00";
     public bool ShowCompletionNotifications { get; set; } = true;
+    public bool AutoResumeInterruptedDownloads { get; set; } = true;
+    public bool AutoExtractRar { get; set; }
     public string Par2ExecutablePath { get; set; } = "par2.exe";
+    public int VerifiedFileRetentionDays { get; set; }
+    public int ConnectionTestCount { get; set; }
+    public int SuccessfulConnectionTestCount { get; set; }
 }

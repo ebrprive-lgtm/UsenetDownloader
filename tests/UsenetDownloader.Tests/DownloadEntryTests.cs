@@ -99,6 +99,16 @@ public sealed class DownloadEntryTests
         Assert.True(unknown.CanRetry);
     }
 
+    [Fact]
+    public void Restore_ConvertsInterruptedExtractionToRetryableFailure()
+    {
+        var entry = DownloadEntry.Restore(HistoryItem(status: "Extracting", progress: 100));
+
+        Assert.Equal("Failed", entry.Status);
+        Assert.Contains("closed", entry.FailureDetails, StringComparison.OrdinalIgnoreCase);
+        Assert.True(entry.CanRetry);
+    }
+
     [Theory]
     [InlineData(-10, 0)]
     [InlineData(25, 25)]
@@ -113,6 +123,9 @@ public sealed class DownloadEntryTests
     [Fact]
     public void HistoryRoundTrip_PreservesEntryAndLogState()
     {
+        using var directory = new TemporaryDirectory();
+        var extractedDirectory = Path.Combine(directory.Path, "extracted");
+        Directory.CreateDirectory(extractedDirectory);
         var id = Guid.NewGuid();
         var entry = new DownloadEntry("sample.bin", "sample.nzb", "staging", id, "resume")
         {
@@ -122,7 +135,11 @@ public sealed class DownloadEntryTests
             RetryableSegmentCount = 3,
             Status = "Failed"
         };
+        entry.RecordCompletedMetrics(4096, 2048, 12.5);
+        entry.SetSourceFingerprint(new string('A', 64));
+        entry.AddExtractedDirectory(extractedDirectory);
         entry.SetFailureDetails("temporary network failure");
+        entry.SetExtractionFailure("a RAR entry was truncated");
         entry.SetDownloadWarnings("one missing article");
         entry.AddLog("started");
 
@@ -137,10 +154,51 @@ public sealed class DownloadEntryTests
         Assert.Equal(entry.ProgressText, restored.ProgressText);
         Assert.Equal(entry.OutputPaths, restored.OutputPaths);
         Assert.Equal(entry.FailureDetails, restored.FailureDetails);
+        Assert.Equal(entry.ExtractionFailureDetails, restored.ExtractionFailureDetails);
+        Assert.True(restored.HasExtractionFailure);
         Assert.Equal(entry.WarningsText, restored.WarningsText);
         Assert.Equal(entry.RetryableSegmentCount, restored.RetryableSegmentCount);
+        Assert.Equal(entry.SourceFingerprint, restored.SourceFingerprint);
+        Assert.Equal(entry.ExtractedDirectories, restored.ExtractedDirectories);
         Assert.Equal(entry.LogEntries, restored.LogEntries);
+        Assert.Equal(4096, restored.CompletedDataBytes);
+        Assert.Equal(12.5, restored.CompletedElapsedSeconds);
+        Assert.Equal(2048, restored.CompletedTransferBytes);
         Assert.True(restored.CanRetry);
+    }
+
+    [Fact]
+    public void ExtractionFailureDoesNotKeepACompletedCardActive()
+    {
+        var entry = new DownloadEntry("movie.rar", "movie.nzb")
+        {
+            Status = "Completed with warnings"
+        };
+
+        entry.SetExtractionFailure("The first volume is missing.");
+
+        Assert.False(entry.IsActive);
+        Assert.True(entry.HasExtractionFailure);
+    }
+
+    [Fact]
+    public void CanRemoveRelatedFiles_RequiresFailureAndRelatedPaths()
+    {
+        var entry = new DownloadEntry("movie.rar", "movie.nzb");
+        var notifications = new List<string?>();
+        entry.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
+
+        entry.SetExtractionFailure("The first volume is missing.");
+        Assert.False(entry.CanRemoveRelatedFiles);
+
+        entry.OutputPaths = ["movie.part1.rar"];
+
+        Assert.True(entry.CanRemoveRelatedFiles);
+        Assert.Contains(nameof(DownloadEntry.CanRemoveRelatedFiles), notifications);
+
+        entry.OutputPaths = [];
+
+        Assert.False(entry.CanRemoveRelatedFiles);
     }
 
     [Fact]
@@ -195,6 +253,25 @@ public sealed class DownloadEntryTests
 
         Assert.Equal(media, entry.GetRunnableOutputPath());
         Assert.True(entry.CanRun);
+    }
+
+    [Fact]
+    public void AddExtractedDirectory_MakesExistingFolderRunnableAndPersistsIt()
+    {
+        using var directory = new TemporaryDirectory();
+        var extractedDirectory = Path.Combine(directory.Path, "extracted");
+        Directory.CreateDirectory(extractedDirectory);
+        var entry = new DownloadEntry("download", "source.nzb");
+
+        entry.AddExtractedDirectory(extractedDirectory);
+        entry.AddExtractedDirectory(extractedDirectory);
+        var restored = DownloadEntry.Restore(entry.ToHistoryItem());
+
+        Assert.True(entry.CanRun);
+        Assert.Equal(Path.GetFullPath(extractedDirectory), entry.GetRunnableOutputDirectory());
+        Assert.Single(entry.ExtractedDirectories);
+        Assert.Equal(entry.ExtractedDirectories, restored.ExtractedDirectories);
+        Assert.Equal(entry.GetRunnableOutputDirectory(), restored.GetRunnableOutputDirectory());
     }
 
     [Fact]

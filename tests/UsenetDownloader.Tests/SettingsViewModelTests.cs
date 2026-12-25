@@ -7,7 +7,7 @@ namespace UsenetDownloader.Tests;
 public sealed class SettingsViewModelTests
 {
     [Fact]
-    public async Task LoadAsync_AppliesSavedSettingsWithoutSchedulingAnAutomaticSave()
+    public async Task LoadAsync_AppliesSavedSettingsAndPersistsStartupConnectionTest()
     {
         using var directory = new TemporaryDirectory();
         await using var server = new LocalNntpServer(async (testServer, stream, _, cancellationToken) =>
@@ -37,11 +37,20 @@ public sealed class SettingsViewModelTests
                 ConnectionsPerDownload = 5,
                 MaxServerConnections = 10,
                 MaxSimultaneousDownloads = 3,
+                MaxTransientArticleRetries = 4,
+                RetryBackoffBaseSeconds = 5,
+                AutoCleanupAbandonedData = true,
+                AbandonedDataRetentionDays = 45,
                 MaxDownloadSpeedKilobytesPerSecond = 512,
                 UseDownloadSchedule = true,
                 DownloadScheduleStart = "20:30",
                 DownloadScheduleEnd = "06:45",
                 ShowCompletionNotifications = false,
+                AutoResumeInterruptedDownloads = false,
+                AutoExtractRar = true,
+                VerifiedFileRetentionDays = 7,
+                ConnectionTestCount = 4,
+                SuccessfulConnectionTestCount = 3,
                 Par2ExecutablePath = "par2-custom.exe"
             },
             Password = "secret",
@@ -60,17 +69,27 @@ public sealed class SettingsViewModelTests
         Assert.Equal("5", viewModel.Form.ConnectionsPerDownload);
         Assert.Equal("10", viewModel.Form.MaxServerConnections);
         Assert.Equal("3", viewModel.Form.SimultaneousDownloads);
+        Assert.Equal("4", viewModel.Form.MaxTransientArticleRetries);
+        Assert.Equal("5", viewModel.Form.RetryBackoffBaseSeconds);
+        Assert.True(viewModel.Form.AutoCleanupAbandonedData);
+        Assert.Equal("45", viewModel.Form.AbandonedDataRetentionDays);
         Assert.Equal("512", viewModel.Form.MaxDownloadSpeedKilobytesPerSecond);
         Assert.True(viewModel.Form.UseDownloadSchedule);
         Assert.Equal("20:30", viewModel.Form.DownloadScheduleStart);
         Assert.Equal("06:45", viewModel.Form.DownloadScheduleEnd);
         Assert.False(viewModel.Form.ShowCompletionNotifications);
+        Assert.False(viewModel.Form.AutoResumeInterruptedDownloads);
+        Assert.True(viewModel.Form.AutoExtractRar);
+        Assert.Equal("7", viewModel.Form.VerifiedFileRetentionDays);
         Assert.Equal("par2-custom.exe", viewModel.Form.Par2ExecutablePath);
+        Assert.Equal(5, viewModel.ConnectionTestCount);
+        Assert.Equal(4, viewModel.SuccessfulConnectionTestCount);
         Assert.Same(store.Settings, applied);
-        Assert.Equal(0, store.SaveCount);
         Assert.True(viewModel.HasValidatedServer, viewModel.ConnectionTestDetails);
         Assert.Equal("Connection successful.", viewModel.ConnectionTestMessage);
         Assert.Equal(new[] { "AUTHINFO USER account", "AUTHINFO PASS secret" }, server.Commands.ToArray());
+        await viewModel.FlushPendingSaveAsync();
+        Assert.Equal(1, store.SaveCount);
     }
 
     [Fact]
@@ -103,6 +122,53 @@ public sealed class SettingsViewModelTests
         Assert.False(viewModel.HasValidatedServer);
         Assert.False(viewModel.ConnectionTestSucceeded);
         Assert.Contains("Connection failed", viewModel.ConnectionTestMessage);
+        Assert.Equal(1, viewModel.ConnectionTestCount);
+        Assert.Equal(0, viewModel.SuccessfulConnectionTestCount);
+        await viewModel.FlushPendingSaveAsync();
+        Assert.Equal(1, store.Settings.ConnectionTestCount);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(4000, 3650)]
+    public async Task LoadAsync_ClampsSavedVerifiedFileRetentionDays(int savedDays, int expectedDays)
+    {
+        var store = new FakeSettingsStore
+        {
+            Settings = new ServerSettings { VerifiedFileRetentionDays = savedDays }
+        };
+        ServerSettings? appliedSettings = null;
+        var viewModel = new SettingsViewModel(settings => appliedSettings = settings, _ => { }, store);
+
+        await viewModel.LoadAsync();
+
+        Assert.Equal(expectedDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            viewModel.Form.VerifiedFileRetentionDays);
+        Assert.Equal(expectedDays, appliedSettings?.VerifiedFileRetentionDays);
+        Assert.Equal(0, store.SaveCount);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ClampsSavedRetryAndAbandonedDataSettings()
+    {
+        var store = new FakeSettingsStore
+        {
+            Settings = new ServerSettings
+            {
+                MaxTransientArticleRetries = 99,
+                RetryBackoffBaseSeconds = -1,
+                AbandonedDataRetentionDays = 0
+            }
+        };
+        var viewModel = new SettingsViewModel(_ => { }, _ => { }, store);
+
+        await viewModel.LoadAsync();
+
+        Assert.Equal("10", viewModel.Form.MaxTransientArticleRetries);
+        Assert.Equal("0", viewModel.Form.RetryBackoffBaseSeconds);
+        Assert.Equal("1", viewModel.Form.AbandonedDataRetentionDays);
+        Assert.False(viewModel.Form.AutoCleanupAbandonedData);
+        Assert.Equal(0, store.SaveCount);
     }
 
     [Fact]
@@ -161,7 +227,8 @@ public sealed class SettingsViewModelTests
     public async Task TryBuildSettings_NormalizesValidFormValues()
     {
         using var directory = new TemporaryDirectory();
-        var viewModel = new SettingsViewModel(_ => { }, _ => { }, new FakeSettingsStore());
+        var store = new FakeSettingsStore();
+        var viewModel = new SettingsViewModel(_ => { }, _ => { }, store);
         viewModel.Form.ServerName = "  news.example.test  ";
         viewModel.Form.Port = "563";
         viewModel.Form.Username = "account";
@@ -176,6 +243,12 @@ public sealed class SettingsViewModelTests
         viewModel.Form.DownloadScheduleStart = "20:30";
         viewModel.Form.DownloadScheduleEnd = "06:45";
         viewModel.Form.ShowCompletionNotifications = false;
+        viewModel.Form.AutoResumeInterruptedDownloads = false;
+        viewModel.Form.AutoExtractRar = true;
+        viewModel.Form.MaxTransientArticleRetries = "4";
+        viewModel.Form.RetryBackoffBaseSeconds = "3";
+        viewModel.Form.AutoCleanupAbandonedData = true;
+        viewModel.Form.AbandonedDataRetentionDays = "21";
         viewModel.Form.Par2ExecutablePath = " tools\\par2.exe ";
 
         var isValid = viewModel.TryBuildSettings(out var settings, out var error);
@@ -194,7 +267,31 @@ public sealed class SettingsViewModelTests
         Assert.Equal("20:30", settings.DownloadScheduleStart);
         Assert.Equal("06:45", settings.DownloadScheduleEnd);
         Assert.False(settings.ShowCompletionNotifications);
+        Assert.False(settings.AutoResumeInterruptedDownloads);
+        Assert.True(settings.AutoExtractRar);
+        Assert.Equal(4, settings.MaxTransientArticleRetries);
+        Assert.Equal(3, settings.RetryBackoffBaseSeconds);
+        Assert.True(settings.AutoCleanupAbandonedData);
+        Assert.Equal(21, settings.AbandonedDataRetentionDays);
         Assert.Equal("tools\\par2.exe", settings.Par2ExecutablePath);
+        Assert.Equal(0, settings.VerifiedFileRetentionDays);
+        await viewModel.FlushPendingSaveAsync();
+    }
+
+    [Fact]
+    public async Task TryBuildSettings_AutoResumesByDefaultAndLeavesRarExtractionOptIn()
+    {
+        var viewModel = new SettingsViewModel(_ => { }, _ => { }, new FakeSettingsStore());
+        SetValidConnectionSettings(viewModel.Form);
+
+        Assert.True(viewModel.TryBuildSettings(out var settings, out var error), error);
+
+        Assert.True(settings.AutoResumeInterruptedDownloads);
+        Assert.False(settings.AutoExtractRar);
+        Assert.Equal(2, settings.MaxTransientArticleRetries);
+        Assert.Equal(1, settings.RetryBackoffBaseSeconds);
+        Assert.False(settings.AutoCleanupAbandonedData);
+        Assert.Equal(30, settings.AbandonedDataRetentionDays);
         await viewModel.FlushPendingSaveAsync();
     }
 
@@ -205,8 +302,16 @@ public sealed class SettingsViewModelTests
     [InlineData("ConnectionsPerDownload", "33", "Connections per download")]
     [InlineData("MaxServerConnections", "0", "Maximum server connections")]
     [InlineData("SimultaneousDownloads", "17", "Simultaneous downloads")]
+    [InlineData("MaxTransientArticleRetries", "-1", "Maximum transient article retries")]
+    [InlineData("MaxTransientArticleRetries", "11", "Maximum transient article retries")]
+    [InlineData("RetryBackoffBaseSeconds", "-1", "Initial retry backoff")]
+    [InlineData("RetryBackoffBaseSeconds", "61", "Initial retry backoff")]
     [InlineData("MaxDownloadSpeedKilobytesPerSecond", "-1", "Maximum download speed")]
     [InlineData("MaxDownloadSpeedKilobytesPerSecond", "1000001", "Maximum download speed")]
+    [InlineData("VerifiedFileRetentionDays", "-1", "Verified-file retention")]
+    [InlineData("VerifiedFileRetentionDays", "3651", "Verified-file retention")]
+    [InlineData("AbandonedDataRetentionDays", "0", "Abandoned-data retention")]
+    [InlineData("AbandonedDataRetentionDays", "3651", "Abandoned-data retention")]
     public async Task TryBuildSettings_ReportsOutOfRangeNumericFields(
         string field,
         string value,
@@ -298,7 +403,8 @@ public sealed class SettingsViewModelTests
             {
             }
         });
-        var viewModel = new SettingsViewModel(_ => { }, _ => { }, new FakeSettingsStore());
+        var store = new FakeSettingsStore();
+        var viewModel = new SettingsViewModel(_ => { }, _ => { }, store);
         SetValidConnectionSettings(viewModel.Form);
         viewModel.Form.ServerName = "127.0.0.1";
         viewModel.Form.Port = server.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -309,13 +415,19 @@ public sealed class SettingsViewModelTests
 
         Assert.True(viewModel.HasValidatedServer, viewModel.ConnectionTestDetails);
         Assert.Equal("Connection successful.", viewModel.ConnectionTestMessage);
+        Assert.Equal(1, viewModel.ConnectionTestCount);
+        Assert.Equal(1, viewModel.SuccessfulConnectionTestCount);
 
         viewModel.Form.ServerName = "different.example.test";
 
         Assert.Null(viewModel.ConnectionTestSucceeded);
         Assert.False(viewModel.HasValidatedServer);
+        Assert.Equal(0, viewModel.ConnectionTestCount);
+        Assert.Equal(0, viewModel.SuccessfulConnectionTestCount);
         Assert.Contains("Test the connection again", viewModel.ConnectionTestMessage);
         await viewModel.FlushPendingSaveAsync();
+        Assert.Equal(0, store.Settings.ConnectionTestCount);
+        Assert.Equal(0, store.Settings.SuccessfulConnectionTestCount);
     }
 
     [Fact]
@@ -330,7 +442,8 @@ public sealed class SettingsViewModelTests
                 }
             },
             greeting: "502 access denied");
-        var viewModel = new SettingsViewModel(_ => { }, _ => { }, new FakeSettingsStore());
+        var store = new FakeSettingsStore();
+        var viewModel = new SettingsViewModel(_ => { }, _ => { }, store);
         SetValidConnectionSettings(viewModel.Form);
         viewModel.Form.ServerName = "127.0.0.1";
         viewModel.Form.Port = server.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -342,7 +455,11 @@ public sealed class SettingsViewModelTests
         Assert.False(viewModel.HasValidatedServer);
         Assert.False(viewModel.ConnectionTestSucceeded);
         Assert.Contains("Connection failed", viewModel.ConnectionTestMessage);
+        Assert.Equal(1, viewModel.ConnectionTestCount);
+        Assert.Equal(0, viewModel.SuccessfulConnectionTestCount);
         await viewModel.FlushPendingSaveAsync();
+        Assert.Equal(1, store.Settings.ConnectionTestCount);
+        Assert.Equal(0, store.Settings.SuccessfulConnectionTestCount);
     }
 
     [Fact]
@@ -383,8 +500,20 @@ public sealed class SettingsViewModelTests
             case "SimultaneousDownloads":
                 form.SimultaneousDownloads = value;
                 break;
+            case "MaxTransientArticleRetries":
+                form.MaxTransientArticleRetries = value;
+                break;
+            case "RetryBackoffBaseSeconds":
+                form.RetryBackoffBaseSeconds = value;
+                break;
             case "MaxDownloadSpeedKilobytesPerSecond":
                 form.MaxDownloadSpeedKilobytesPerSecond = value;
+                break;
+            case "AbandonedDataRetentionDays":
+                form.AbandonedDataRetentionDays = value;
+                break;
+            case "VerifiedFileRetentionDays":
+                form.VerifiedFileRetentionDays = value;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(field));

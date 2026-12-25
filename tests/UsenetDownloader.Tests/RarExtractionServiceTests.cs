@@ -5,6 +5,21 @@ namespace UsenetDownloader.Tests;
 public sealed class RarExtractionServiceTests
 {
     [Theory]
+    [InlineData("movie.part2.rar", "movie.part1.rar")]
+    [InlineData("movie.part0002.rar", "movie.part0001.rar")]
+    [InlineData("movie.part1.rar", "movie.part1.rar")]
+    [InlineData("movie.rar", "movie.rar")]
+    public void ResolveFirstVolumePath_SelectsTheFirstMultipartVolume(string fileName, string expectedFileName)
+    {
+        using var directory = new TemporaryDirectory();
+        var archivePath = Path.Combine(directory.Path, fileName);
+
+        var firstVolumePath = RarExtractionService.ResolveFirstVolumePath(archivePath);
+
+        Assert.Equal(expectedFileName, Path.GetFileName(firstVolumePath));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData(".")]
     [InlineData("..")]
@@ -34,6 +49,23 @@ public sealed class RarExtractionServiceTests
         Assert.NotNull(result.FailureReason);
         Assert.Empty(Directory.EnumerateDirectories(directory.Path, ".corrupt.extracting-*"));
         Assert.Empty(Directory.EnumerateDirectories(directory.Path, ".extracted-entry-*"));
+    }
+
+    [Fact]
+    public async Task TryExtractAsync_ReportsMissingFirstMultipartVolume()
+    {
+        using var directory = new TemporaryDirectory();
+        var secondVolumePath = Path.Combine(directory.Path, "movie.part2.rar");
+        await File.WriteAllTextAsync(secondVolumePath, "not a first volume");
+
+        var result = await new RarExtractionService().TryExtractAsync(
+            secondVolumePath,
+            "extracted",
+            []);
+
+        Assert.Null(result.OutputDirectory);
+        Assert.Contains("part 1", result.FailureReason, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(Directory.EnumerateDirectories(directory.Path, ".movie.part2.extracting-*"));
     }
 
     [Fact]

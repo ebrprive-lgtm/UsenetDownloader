@@ -1,11 +1,14 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 using Windows.UI;
+using UsenetDownloader.Services;
 using UsenetDownloader.ViewModels;
 
 namespace UsenetDownloader;
@@ -150,6 +153,140 @@ public sealed partial class SettingsPage : Page
             };
             await dialog.ShowAsync();
         }
+    }
+
+    private async void OnExportDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileSavePicker
+            {
+                SuggestedFileName = $"UsenetDownloader-Diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary
+            };
+            picker.FileTypeChoices.Add("ZIP archive", new List<string> { ".zip" });
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.SettingsWindowHandle);
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null)
+            {
+                return;
+            }
+
+            await MainViewModel.ExportDiagnosticsAsync(file.Path);
+            MainViewModel.ReportMainStatus(
+                "Diagnostics bundle exported. Review it before sharing to ensure it contains no information you want to keep private.");
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException
+            or COMException)
+        {
+            MainViewModel.ReportMainStatus($"Could not export diagnostics: {exception.Message}");
+        }
+    }
+
+    private async void OnPreviewAbandonedDataCleanupClick(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(
+                ViewModel.Form.AbandonedDataRetentionDays,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var minimumAgeDays)
+            || minimumAgeDays is < 1 or > 3650)
+        {
+            ViewModel.ReportStatus("Abandoned-data retention must be between 1 and 3650 days.");
+            return;
+        }
+
+        try
+        {
+            var preview = await MainViewModel.PreviewAbandonedDataCleanupAsync(minimumAgeDays);
+            var content = new StringBuilder();
+            content.AppendLine($"Folders older than {minimumAgeDays:N0} day(s). Nothing is deleted until you choose Remove.");
+            content.AppendLine();
+            if (preview.Candidates.Count == 0)
+            {
+                content.AppendLine("No abandoned temporary or resume folders were found.");
+            }
+            else
+            {
+                var totalSize = preview.Candidates.Aggregate(
+                    0L,
+                    static (total, candidate) => total > long.MaxValue - candidate.SizeBytes
+                        ? long.MaxValue
+                        : total + candidate.SizeBytes);
+                content.AppendLine($"{preview.Candidates.Count:N0} folder(s), {FormatDataSize(totalSize)}:");
+                content.AppendLine();
+                foreach (var candidate in preview.Candidates)
+                {
+                    content.AppendLine($"{candidate.Kind} - {FormatDataSize(candidate.SizeBytes)}, {candidate.FileCount:N0} file(s), last modified {candidate.LastModifiedUtc.ToLocalTime():g}");
+                    content.AppendLine(candidate.Path);
+                    content.AppendLine();
+                }
+            }
+
+            if (preview.Warnings.Count > 0)
+            {
+                content.AppendLine("Some folders could not be inspected:");
+                foreach (var warning in preview.Warnings)
+                {
+                    content.AppendLine($"- {warning}");
+                }
+            }
+
+            var hasCandidates = preview.Candidates.Count > 0;
+            var dialog = new ContentDialog
+            {
+                Title = "Abandoned-data cleanup preview",
+                Content = new ScrollViewer
+                {
+                    Content = new TextBlock
+                    {
+                        Text = content.ToString(),
+                        TextWrapping = TextWrapping.Wrap,
+                        IsTextSelectionEnabled = true
+                    },
+                    MaxHeight = 500,
+                    MaxWidth = 720,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                },
+                PrimaryButtonText = hasCandidates ? $"Remove {preview.Candidates.Count:N0} folder(s)" : "",
+                CloseButtonText = "Close",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                await MainViewModel.CleanupAbandonedDataAsync(
+                    minimumAgeDays,
+                    preview.Candidates.Select(candidate => candidate.Path));
+            }
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException
+            or InvalidOperationException)
+        {
+            ViewModel.ReportStatus($"Could not preview abandoned-data cleanup: {exception.Message}");
+        }
+    }
+
+    private static string FormatDataSize(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        var value = (double)Math.Max(0, bytes);
+        var unitIndex = 0;
+        while (value >= 1024 && unitIndex < units.Length - 1)
+        {
+            value /= 1024;
+            unitIndex++;
+        }
+
+        return $"{value:0.##} {units[unitIndex]}";
     }
 
     private async void OnBrowseFolderClick(object sender, RoutedEventArgs e)

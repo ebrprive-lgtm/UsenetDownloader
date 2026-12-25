@@ -50,6 +50,26 @@ public sealed class Par2RecoveryTests
     }
 
     [Fact]
+    public void GetRecoverySetFiles_ReturnsOnlyVerifiedFilesWithoutDeletingThem()
+    {
+        using var directory = new TemporaryDirectory();
+        var index = Path.Combine(directory.Path, "set.par2");
+        var volume = Path.Combine(directory.Path, "set.vol00+01.par2");
+        var unrelated = Path.Combine(directory.Path, "other.par2");
+        WritePar2File(index, 0x11);
+        WritePar2File(volume, 0x11);
+        WritePar2File(unrelated, 0x22);
+
+        var (files, warning) = Par2RecoveryFileCleaner.GetRecoverySetFiles(directory.Path, index);
+
+        Assert.Null(warning);
+        Assert.Equal(new[] { index, volume }, files);
+        Assert.True(File.Exists(index));
+        Assert.True(File.Exists(volume));
+        Assert.True(File.Exists(unrelated));
+    }
+
+    [Fact]
     public void DeleteRecoverySetFiles_KeepsFilesWhenSetCannotBeVerified()
     {
         using var directory = new TemporaryDirectory();

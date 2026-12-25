@@ -48,6 +48,10 @@ public sealed class NzbDownloadServiceTests
         Assert.Equal(1, server.Commands.Count(command => command.StartsWith("ARTICLE ", StringComparison.Ordinal)));
         Assert.Equal(100, progress.Values[^1].Percentage);
         Assert.False(first.HasWarnings);
+        Assert.Equal(payload.Length, first.CompletedDataBytes);
+        Assert.Equal(payload.Length, first.TransferredBytes);
+        Assert.Equal(0, second.TransferredBytes);
+        Assert.True(first.ElapsedSeconds >= 0);
         Assert.Single(Directory.EnumerateFiles(resumeDirectory, "resume.json", SearchOption.AllDirectories));
     }
 
@@ -172,19 +176,58 @@ public sealed class NzbDownloadServiceTests
                 ? ArticleResponse.TemporaryFailure
                 : ArticleResponse.Available(payload, "retry.bin"));
         var progress = new InlineProgress<DownloadProgress>();
+        var retryHistory = new List<string>();
+        var settings = CreateSettings(server.Port, outputDirectory);
+        settings.MaxTransientArticleRetries = 1;
+        settings.RetryBackoffBaseSeconds = 0;
 
         var result = await new NzbDownloadService().DownloadAsync(
             nzbPath,
-            CreateSettings(server.Port, outputDirectory),
+            settings,
             "",
             Path.Combine(directory.Path, "resume"),
             _ => Task.CompletedTask,
             progress,
-            CancellationToken.None);
+            CancellationToken.None,
+            retryHistory.Add);
 
         Assert.Equal(payload, await File.ReadAllBytesAsync(Assert.Single(result.OutputPaths)));
         Assert.Equal(2, attempts);
         Assert.Contains(progress.Values, item => item.Status.StartsWith("Retrying", StringComparison.Ordinal));
+        Assert.Contains(progress.Values, item => item.Status.Contains("retry 1 of 1", StringComparison.Ordinal));
+        Assert.Single(retryHistory);
+        Assert.Contains("retry 1 of 1", retryHistory[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DownloadAsync_DoesNotRetryWhenRetryLimitIsZero()
+    {
+        using var directory = new TemporaryDirectory();
+        var nzbPath = await WriteNzbAsync(directory.Path, "no-retry.nzb", """
+            <file subject='&quot;no-retry.bin&quot;'><segments>
+              <segment number="1">&lt;retry@example&gt;</segment>
+            </segments></file>
+            """);
+        var attempts = 0;
+        await using var server = CreateArticleServer((_, _) =>
+        {
+            Interlocked.Increment(ref attempts);
+            return ArticleResponse.TemporaryFailure;
+        });
+        var settings = CreateSettings(server.Port, Path.Combine(directory.Path, "downloads"));
+        settings.MaxTransientArticleRetries = 0;
+
+        var exception = await Assert.ThrowsAsync<IOException>(() => new NzbDownloadService().DownloadAsync(
+            nzbPath,
+            settings,
+            "",
+            Path.Combine(directory.Path, "resume"),
+            _ => Task.CompletedTask,
+            new InlineProgress<DownloadProgress>(),
+            CancellationToken.None));
+
+        Assert.Equal(1, attempts);
+        Assert.Contains("after 1 attempt", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

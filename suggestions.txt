@@ -1,0 +1,9 @@
+Add primary and backup NNTP server profiles with priorities and per-server connection limits, and retry unavailable articles through backup servers.
+Add queue search and status filters, with optional tags for grouping downloads.
+Allow each NZB to override the default destination folder and queue priority.
+Add opt-in queue-completion actions to shut down the PC or run a user-selected program, with a confirmation and safety toggle.
+Watch a user-selected folder for new NZB files and optionally move or archive each file after import.
+Add settings and queue export/import while excluding credentials and other sensitive data.
+Add an NZB preview before queueing with a file list, per-file sizes, disk-space estimate, and optional selective downloading.
+Add a live bandwidth and connection-usage chart with recent speed history across the whole queue.
+Add keyboard shortcuts for common queue actions and an accessibility review for screen readers and high-contrast themes.

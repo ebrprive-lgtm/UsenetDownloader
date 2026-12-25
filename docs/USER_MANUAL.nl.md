@@ -19,11 +19,15 @@ Usenet Downloader leest NZB-bestanden, haalt de bijbehorende artikelen op via NN
 | NZB's toevoegen | Blader naar een of meer `.nzb`-bestanden of sleep ze naar de app. |
 | Importeren uit RAR | Sleep een `.rar`-archief naar de app om de NZB-bestanden erin toe te voegen. Andere bestanden in het archief worden genegeerd. |
 | Downloads volgen | Elke NZB in de wachtrij heeft een eigen status en voortgangskaart; kaarten en logs blijven tussen sessies bewaard. |
-| Downloads beheren | Annuleer een actieve download, probeer een mislukte download opnieuw, beperk de bandbreedte of stel een lokaal downloadvenster in. |
+| Downloads beheren | Pauzeer een download of de hele wachtrij, verplaats taken, probeer mislukte downloads opnieuw, beperk de bandbreedte of stel een lokaal downloadvenster in. |
+| Tijdelijke NNTP-fouten opnieuw proberen | Stel het aantal pogingen per artikel en exponentiële wachttijd in; pogingen worden in de blijvende downloadlog vastgelegd. |
 | Schijfruimte controleren | Schat de grootte van geselecteerde NZB's en vraag om bevestiging als de bestemming mogelijk onvoldoende ruimte heeft. |
 | Meldingen ontvangen | Toon een Windows-melding wanneer een download is voltooid of mislukt, met een knop om de downloadmap te openen. |
-| Gedownloade RAR-bestanden uitpakken | Probeer de wachtwoorden uit Settings op volgorde en open het archief met de standaardapp als geen ervan werkt. |
+| Gedownloade RAR-bestanden uitpakken | Pak RAR-bestanden optioneel automatisch uit na PAR2-verwerking of handmatig via de afspeelknop. |
 | Bestanden herstellen | Configureer optioneel `par2.exe` om PAR2-sets te controleren en te herstellen. |
+| Geverifieerde bestanden bewaren | Bewaar geverifieerde PAR2-sets en succesvol uitgepakte RAR-archieven optioneel een ingesteld aantal dagen voordat ze automatisch worden verwijderd. |
+| Achtergebleven gegevens opruimen | Verwijder optioneel oude, niet meer gebruikte hervat- en NZB-tijdelijke mappen; bekijk paden, groottes en wijzigingsdatums vooraf. |
+| Wachtrij herstellen | Hervat onderbroken downloads automatisch nadat de server bij het opstarten is getest; dit is instelbaar. |
 
 ## 1. Configureer je NNTP-server
 
@@ -36,7 +40,7 @@ Instellingen worden automatisch opgeslagen terwijl je ze wijzigt. Kies **Close**
 De knop **Add NZB** wordt pas ingeschakeld nadat **Test connection** met de huidige serverinstellingen is geslaagd. Als je de servernaam, poort, TLS, gebruikersnaam of het wachtwoord wijzigt, moet de test opnieuw slagen.
 
 De instellingen hebben een indeling met twee kolommen: kies links **Usenet-server**, **Downloads**, **Archief uitpakken**, **PAR2-herstel** of **Logging**.
-In **Logging** staan NZB-inleesstappen, bestandsfasen, downloadresultaten, PAR2-controles, RAR-uitpak-/wachtwoordpogingen en stappen/fouten van verbindingstests van de huidige appsessie. Niet elk artikel of voortgangspercentage wordt gelogd. Wachtwoorden zelf worden nooit gelogd. Gebruik **Clear** of **Copy**; het geheugenlogboek bewaart maximaal 500 recente gebeurtenissen. Elke downloadkaart heeft ook een eigen blijvende log met de laatste 200 gebeurtenissen; **Clear** wist de kaartlogs niet.
+In **Logging** staan NZB-inleesstappen, bestandsfasen, downloadresultaten, PAR2-controles, RAR-uitpak-/wachtwoordpogingen en stappen/fouten van verbindingstests van de huidige appsessie. Niet elk artikel of voortgangspercentage wordt gelogd. Wachtwoorden zelf worden nooit gelogd. Gebruik **Clear** of **Copy**; het geheugenlogboek bewaart maximaal 500 recente gebeurtenissen. Elke downloadkaart heeft ook een eigen blijvende log met de laatste 200 gebeurtenissen; **Clear** wist de kaartlogs niet. Met **Export diagnostics** maak je een ZIP met recente logs en validatiedetails van instellingen en verbindingstests. Inloggegevens, server-/accountwaarden, lokale paden en downloadnamen worden verwijderd of afgeschermd; controleer het archief voordat je het deelt.
 
 De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een veelgebruikte configuratie, maar dit verschilt per provider. Volg de instructies van je provider.
 
@@ -53,9 +57,15 @@ De illustratie hieronder toont verzonnen gegevens. TLS op poort `563` is een vee
 | **Threads per download** | Het maximale aantal artikel-downloadtaken voor één NZB tegelijk. |
 | **Maximum server connections** | Gedeelde limiet voor verbindingen over alle actieve NZB-downloads. |
 | **Simultaneous downloads** | Het maximale aantal NZB-taken dat de app tegelijk verwerkt. |
+| **Maximum automatic retries per article** | `0` schakelt automatisch opnieuw proberen uit; `1` tot en met `10` is het maximum bij tijdelijke NNTP-fouten. |
+| **Initial retry backoff (seconds)** | `0` probeert direct opnieuw; anders verdubbelt de wachttijd na elke fout tot maximaal vijf minuten. |
 | **Maximum download speed** | Gedeelde bandbreedtelimiet in KB/s; `0` betekent onbeperkt. |
 | **Download schedule** | Optioneel tijdvenster volgens de lokale klok; vensters over middernacht worden ondersteund. Buiten het venster starten geen nieuwe artikelverzoeken; lopende verzoeken worden eerst afgerond. |
 | **Desktop notifications** | Toon een Windows-melding wanneer een download is voltooid of mislukt. |
+| **Automatically resume unfinished downloads** | Hervat downloads die actief of in de wachtrij stonden nadat de server bij het opstarten is getest. |
+| **Verified-file retention (days)** | `0` behoudt het huidige opruimgedrag. Een waarde van `1` tot en met `3650` stelt het verwijderen uit: PAR2-sets pas na succesvolle controle en RAR-volumes pas na succesvol uitpakken. Opruimen wordt bij het starten en elk uur opnieuw geprobeerd. |
+| **Automatically remove untracked temporary and resume folders** | Optionele opruiming bij het starten en elk uur van niet meer gevolgde hervat- en NZB-tijdelijke mappen ouder dan de ingestelde minimumleeftijd. De preview toont paden, groottes en wijzigingstijden; handmatig verwijderen vraagt om bevestiging. Downloadgeschiedenis en nog gebruikte hervatgegevens worden beschermd. |
+| **Automatically extract downloaded RAR archives** | Pak gedownloade RAR-bestanden uit na PAR2-verwerking; de archieven blijven behouden. |
 | **PAR2 executable** | Pad naar `par2.exe`, of laat de standaardwaarde staan als het programma via `PATH` beschikbaar is. |
 
 ### Voorbeeldinstellingen (fictief)
@@ -81,7 +91,7 @@ Kies **Add NZB** in het hoofdvenster en selecteer een of meer NZB-bestanden.
 ### Slepen en neerzetten
 
 - Sleep `.nzb`-bestanden ergens op het hoofdvenster om ze aan de wachtrij toe te voegen.
-- Een NZB waarvan het bronpad al in de wachtrij staat of eerder is toegevoegd, wordt niet opnieuw gedownload; de app meldt dat het bestand is overgeslagen.
+- Een NZB met hetzelfde bronpad of dezelfde bestandsinhoud als een NZB in de wachtrij of geschiedenis wordt niet opnieuw gedownload; de app meldt dat deze is overgeslagen.
 - Sleep een `.rar`-archief naar het venster om de NZB-bestanden erin te vinden en toe te voegen. Het archief zelf en alle andere bestanden worden genegeerd.
 - NZB-bestanden uit een RAR-archief worden tijdelijk uitgepakt en verwijderd zodra de download is voltooid, geannuleerd of mislukt.
 - Om de uitpakgrootte te beperken, mag elk ingesloten NZB-bestand maximaal 32 MiB groot zijn. Alle ingesloten NZB-bestanden samen mogen maximaal 128 MiB per archief zijn. Beschadigde, versleutelde of te grote archieven geven een importfout.
@@ -94,25 +104,26 @@ Als de wachtrij leeg is, verschijnt er een herinnering in het midden van het dow
 
 - De **voortgangsbalk en status** tonen de huidige activiteit voor elke NZB.
 - **Overdrachtsgegevens** tonen de snelheid, verstreken tijd en een geschatte resterende tijd zodra er genoeg informatie over de artikelformaten beschikbaar is.
-- De huidige appversie staat in kleine tekst rechtsonder in het venster.
+- Kies de appversie rechtsonder om het opgemaakte wijzigingslogboek te bekijken.
 - Als GitHub een nieuwere stabiele release heeft, verschijnt er direct links van de versie een downloadlink. Voor het controleren op updates is een internetverbinding nodig.
 - Een **groene kaart** betekent dat de download is voltooid. Een **rode kaart** betekent dat deze is mislukt of geannuleerd. Actieve downloads hebben een neutrale achtergrond.
 - **Waarschuwingen** worden klein op de kaart getoond, ook als er eerst waarschuwingen waren en de download later is mislukt. Beweeg de muis over de samenvatting voor de volledige tekst als deze is afgekapt.
 - Kies **Log** op een kaart om het brede, aanpasbare logvenster te openen. Gebruik **Copy** om de log te kopiëren; de positie en grootte van het venster worden tussen sessies onthouden.
 - Kies **Pause** of **Resume** op een actieve kaart om artikelverzoeken tijdelijk te stoppen of voort te zetten. Een artikel dat al wordt opgehaald, kan eerst nog worden voltooid.
+- Gebruik **Pause queue** om actieve downloads tussen artikelverzoeken te pauzeren en te voorkomen dat wachtrijtaken starten. **Resume queue** hervat gepauzeerde downloads en start de volgende taken.
 - Gebruik de knoppen **omhoog** en **omlaag** op kaarten in de wachtrij om te bepalen welke download als volgende start.
 - Kies de **X** op een actieve kaart om de download te annuleren. Dit stopt die download, maar verwijdert geen bestanden die al zijn opgeslagen.
-- Kies **Retry** op een mislukte of geannuleerde kaart of een waarschuwingskaart met onbeschikbare artikelen om het opnieuw te proberen met de huidige instellingen. Succesvol opgehaalde artikelen worden opgeslagen en hergebruikt; voltooide uitvoerbestanden worden niet opnieuw opgehaald of samengesteld. Tijdelijke NNTP-/netwerkfouten krijgen een beperkt aantal automatische nieuwe pogingen.
+- Kies **Retry** op een mislukte of geannuleerde kaart of een waarschuwingskaart met onbeschikbare artikelen om het opnieuw te proberen met de huidige instellingen. Succesvol opgehaalde artikelen worden opgeslagen en hergebruikt; voltooide uitvoerbestanden worden niet opnieuw opgehaald of samengesteld. Stel in Settings het maximum aantal automatische pogingen per artikel en de exponentiële wachttijd in; elke poging wordt in de downloadlog opgeslagen.
 - Als de yEnc-metadata dit toestaat, kan de app een gedeeltelijk uitvoerbestand samenstellen terwijl artikelen ontbreken. Opnieuw proberen werkt dat gedeeltelijke bestand bij; als het bestand buiten de app is gewijzigd, blijft het bestaande bestand behouden en wordt een nieuwe bestandsnaam gebruikt.
 - Kies de **X** op een afgeronde kaart om de kaart en de bijbehorende opgeslagen log te verwijderen. Het gedownloade bestand blijft staan.
 - Kies **Clear history** om alle afgeronde, mislukte en geannuleerde kaarten en hun logs te verwijderen. Gedownloade uitvoerbestanden blijven staan.
-- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand probeert de app de Archive passwords uit Settings op volgorde, pakt het archief uit naar een nieuwe map naast het archief met de oorspronkelijke NZB-bestandsnaam (zonder extensie) en opent die map. Mislukken alle wachtwoorden, dan opent de app het RAR-bestand met de standaard Windows-app. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de bijbehorende gedownloade RAR-delen en PAR/PAR2-bestanden.
+- Kies de knop **play** om het eerste beschikbare resultaatbestand met de bijbehorende Windows-app te openen. Uitvoerbare bestanden (`.exe`) en PAR2-bestanden worden niet geopend. Bij een gedownload `.rar`-bestand start de app multipart-uitpakken bij PART1, probeert de Archive passwords uit Settings op volgorde en opent de uitgepakte map. Ontbreekt een volume of is een item beschadigd, dan toont de kaart de fout, wordt deze lichtrood en blijft verwijderen mogelijk. Automatisch uitpakken kan worden ingeschakeld in Settings; daarbij blijven de RAR-bestanden behouden. Bij handmatig uitpakken worden archieven na succesvol uitpakken verwijderd, tenzij een bewaarperiode is ingesteld.
 - Kies de **mapknop** naast **Add NZB** om de ingestelde downloadmap te openen.
 - Kies de **tandwielknop** om Settings te openen.
 - Sleep het lege gebied naast de appnaam om het venster te verplaatsen; dubbelklik daar om te wisselen tussen volledig scherm en venstermodus.
 - Kies de knop **Close** naast Settings om de app af te sluiten.
 
-Downloadkaarten en hun logs worden tussen appsessies bewaard. Afgeronde, geannuleerde en mislukte kaarten keren terug met hun laatste status. Een download die actief was toen de app werd afgesloten, keert terug als onderbroken met een knop **Retry**; deze wordt niet automatisch hervat, maar bij opnieuw proberen worden opgeslagen artikelen hergebruikt. De volgorde van de wachtrij blijft bewaard.
+Downloadkaarten en hun logs worden tussen appsessies bewaard. Afgeronde, geannuleerde en mislukte kaarten keren terug met hun laatste status. Standaard worden downloads die actief waren of in de wachtrij stonden automatisch hervat nadat de Usenet-server bij het opstarten is getest. Schakel **Automatically resume unfinished downloads** uit om ze als opnieuw probeerbare kaarten terug te zetten. Opgeslagen artikelgegevens worden bij hervatten hergebruikt.
 
 ## 4. Gelijktijdige downloads instellen
 
@@ -137,7 +148,7 @@ Voor PAR2-herstel is het externe programma `par2cmdline` nodig; dit is niet in d
 3. Blader in Settings naar `par2.exe`, of laat de standaardwaarde staan als het programma via `PATH` beschikbaar is.
 4. Sla de instellingen op. Nadat een NZB-download is afgerond, controleert de app alleen de PAR2-sets die bij die NZB zijn gedownload. Achtergebleven sets van andere downloads worden niet opnieuw geprobeerd.
 
-Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of reparatie meldt. Als het programma ontbreekt, de set beschadigd is of er onvoldoende herstelgegevens zijn, bewaart de app de herstelbestanden en wordt er een waarschuwing getoond. Nadat een resultaat van een geslaagde download is geopend, verwijdert de app de resterende RAR/PAR-bestanden van die download.
+Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of reparatie meldt. Als het programma ontbreekt, de set beschadigd is of er onvoldoende herstelgegevens zijn, bewaart de app de herstelbestanden en wordt er een waarschuwing getoond. Met **Verified-file retention (days)** boven `0` wordt het verwijderen van geverifieerde PAR2-bestanden uitgesteld; RAR-volumes komen pas na succesvol uitpakken in aanmerking. Anders blijft het bestaande opruimgedrag actief.
 
 ## Problemen oplossen
 
@@ -147,6 +158,7 @@ Herstelbestanden worden alleen verwijderd nadat PAR2 een geslaagde controle of r
 | Downloads zijn traag of worden geweigerd | Verlaag het aantal threads, de maximale verbindingen of het aantal gelijktijdige downloads om binnen de limieten van je provider te blijven. |
 | Een RAR-archief geeft een fout | Controleer of het archief leesbaar en niet met een wachtwoord beveiligd is, en of de NZB-bestanden binnen de groottelimieten vallen. |
 | PAR2-bestanden blijven staan | Controleer of `par2.exe` beschikbaar is en of de PAR2-set voldoende herstelgegevens bevat. Bestanden blijven bewust staan als herstel niet bevestigd kan worden. |
+| Geverifieerde bestanden worden niet opgeruimd | Controleer de bewaarinstelling en de categorie Logging op opruimfouten; verwijdering wordt bij het starten en elk uur opnieuw geprobeerd. |
 | Een bestand opent niet met de play-knop | De app opent alleen bestaande resultaatbestanden die geen `.exe` of `.par2` zijn. Installeer een Windows-app die het bestandstype kan openen. |
 
 ## Privacy

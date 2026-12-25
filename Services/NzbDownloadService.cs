@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -9,9 +10,10 @@ namespace UsenetDownloader.Services;
 public sealed class NzbDownloadService
 {
     private const int MaximumUnavailableArticleDetails = 5;
-    private const int MaximumArticleAttempts = 3;
+    private const int MaximumTransientArticleRetries = 10;
+    private const int MaximumRetryBackoffBaseSeconds = 60;
+    private const int MaximumRetryDelaySeconds = 5 * 60;
     private const int OutputFingerprintSampleSize = 64 * 1024;
-    private static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly JsonSerializerOptions ResumeJsonOptions = new() { WriteIndented = true };
     private readonly ConcurrencyLimiter _connectionLimiter = new(8);
     private readonly ConcurrencyLimiter _downloadLimiter = new(2);
@@ -31,13 +33,17 @@ public sealed class NzbDownloadService
         string resumeDirectory,
         Func<CancellationToken, Task> waitWhilePaused,
         IProgress<DownloadProgress> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<string>? retryHistory = null)
     {
         using var downloadLease = await _downloadLimiter.AcquireAsync(cancellationToken);
+        var stopwatch = Stopwatch.StartNew();
         progress.Report(new DownloadProgress(0, "Reading NZB"));
         Directory.CreateDirectory(settings.DownloadPath);
         var files = await NzbParser.ParseAsync(nzbPath, cancellationToken);
-        var nzbFingerprint = await ComputeNzbFingerprintAsync(nzbPath, cancellationToken);
+        var maxRetries = Math.Clamp(settings.MaxTransientArticleRetries, 0, MaximumTransientArticleRetries);
+        var retryBackoffBaseSeconds = Math.Clamp(settings.RetryBackoffBaseSeconds, 0, MaximumRetryBackoffBaseSeconds);
+        var nzbFingerprint = await NzbFingerprintService.ComputeAsync(nzbPath, cancellationToken);
         var stateDirectory = Path.Combine(resumeDirectory, nzbFingerprint);
         Directory.CreateDirectory(stateDirectory);
         var manifestPath = Path.Combine(stateDirectory, "resume.json");
@@ -203,21 +209,26 @@ public sealed class NzbDownloadService
                             }
                             catch (Exception exception) when (IsTransientNetworkFailure(exception))
                             {
-                                if (attempt >= MaximumArticleAttempts)
+                                if (attempt > maxRetries)
                                 {
                                     throw new IOException(
-                                        $"Article {segment.MessageId} failed after {MaximumArticleAttempts} attempts.",
+                                        $"Article {segment.MessageId} failed after {attempt} attempt(s).",
                                         exception);
                                 }
 
-                                var delay = TimeSpan.FromTicks(
-                                    InitialRetryDelay.Ticks * (1L << (attempt - 1)));
+                                var delay = TimeSpan.FromSeconds(Math.Min(
+                                    retryBackoffBaseSeconds * Math.Pow(2, attempt - 1),
+                                    MaximumRetryDelaySeconds));
+                                var retryMessage =
+                                    $"Retrying {file.Name}, segment {segment.Number}/{file.Segments.Count} "
+                                    + $"after a temporary NNTP failure (retry {attempt} of {maxRetries}; "
+                                    + $"next attempt {attempt + 1} of {maxRetries + 1})";
+                                retryHistory?.Invoke(retryMessage);
                                 progress.Report(new DownloadProgress(
                                     totalSegments == 0
                                         ? 0
                                         : Volatile.Read(ref completedSegments) * 95d / totalSegments,
-                                    $"Retrying {file.Name}, segment {segment.Number}/{file.Segments.Count} "
-                                    + $"after a temporary NNTP failure (attempt {attempt + 1} of {MaximumArticleAttempts})",
+                                    retryMessage,
                                     Volatile.Read(ref missingSegments),
                                     null,
                                     Volatile.Read(ref transferredBytes),
@@ -466,27 +477,19 @@ public sealed class NzbDownloadService
             warnings,
             Volatile.Read(ref transferredBytes),
             0));
+        var completedDataBytes = outputPaths
+            .Where(File.Exists)
+            .Select(path => new FileInfo(path).Length)
+            .Aggregate(0L, static (total, size) => total + size);
         return new DownloadResult(
             summary,
             !string.IsNullOrEmpty(warnings),
             outputPaths,
             warnings,
-            missingSegments);
-    }
-
-    private static async Task<string> ComputeNzbFingerprintAsync(
-        string nzbPath,
-        CancellationToken cancellationToken)
-    {
-        await using var stream = new FileStream(
-            nzbPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            81920,
-            true);
-        var hash = await SHA256.HashDataAsync(stream, cancellationToken);
-        return Convert.ToHexString(hash);
+            missingSegments,
+            completedDataBytes,
+            stopwatch.Elapsed.TotalSeconds,
+            Volatile.Read(ref transferredBytes));
     }
 
     private static async Task<OutputFingerprint> ComputeOutputFingerprintAsync(

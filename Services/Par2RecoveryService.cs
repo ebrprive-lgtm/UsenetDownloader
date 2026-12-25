@@ -14,8 +14,14 @@ public sealed class Par2RecoveryService
         IReadOnlyList<string> downloadedFiles,
         string executablePath,
         IProgress<DownloadProgress> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int verifiedFileRetentionDays = 0)
     {
+        if (verifiedFileRetentionDays is < 0 or > 3650)
+        {
+            throw new ArgumentOutOfRangeException(nameof(verifiedFileRetentionDays));
+        }
+
         var parFiles = downloadedFiles
             .Where(path => string.Equals(Path.GetExtension(path), ".par2", StringComparison.OrdinalIgnoreCase))
             .Where(File.Exists)
@@ -48,6 +54,7 @@ public sealed class Par2RecoveryService
         var verifiedSets = 0;
         var failedSets = new List<string>();
         var cleanupWarnings = new List<string>();
+        var retainedRecoveryFiles = new List<string>();
 
         foreach (var indexFile in indexFiles)
         {
@@ -87,7 +94,22 @@ public sealed class Par2RecoveryService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var cleanupWarning = Par2RecoveryFileCleaner.DeleteRecoverySetFiles(directory, indexFile);
+            string? cleanupWarning;
+            if (verifiedFileRetentionDays > 0)
+            {
+                var (recoveryFiles, identificationWarning) =
+                    Par2RecoveryFileCleaner.GetRecoverySetFiles(directory, indexFile);
+                cleanupWarning = identificationWarning;
+                if (cleanupWarning is null)
+                {
+                    retainedRecoveryFiles.AddRange(recoveryFiles);
+                }
+            }
+            else
+            {
+                cleanupWarning = Par2RecoveryFileCleaner.DeleteRecoverySetFiles(directory, indexFile);
+            }
+
             if (cleanupWarning is not null)
             {
                 cleanupWarnings.Add($"{Path.GetFileName(indexFile)}: {cleanupWarning}");
@@ -128,12 +150,24 @@ public sealed class Par2RecoveryService
             summary.Append("Some PAR2 files could not be removed: ");
             summary.Append(string.Join(" ", cleanupWarnings));
         }
+        else if (retainedRecoveryFiles.Count > 0)
+        {
+            if (summary.Length > 0)
+            {
+                summary.Append(' ');
+            }
+
+            summary.Append($"Recovery files retained for {verifiedFileRetentionDays:N0} day(s).");
+        }
         else if (verifiedSets > 0)
         {
             summary.Append(" Recovery files removed.");
         }
 
-        return new Par2RecoveryResult(summary.ToString(), failedSets.Count > 0 || cleanupWarnings.Count > 0);
+        return new Par2RecoveryResult(
+            summary.ToString(),
+            failedSets.Count > 0 || cleanupWarnings.Count > 0,
+            retainedRecoveryFiles.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
 }

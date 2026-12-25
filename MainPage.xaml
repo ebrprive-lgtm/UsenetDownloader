@@ -73,6 +73,28 @@
                 MinHeight="44"
                 Padding="10"
                 VerticalAlignment="Center"
+                Click="OnPauseAllDownloadsClick"
+                Visibility="{x:Bind ViewModel.CanPauseQueue, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                ToolTipService.ToolTip="Pause the queue"
+                AutomationProperties.Name="Pause all downloads">
+                <FontIcon Glyph="&#xE769;" />
+            </Button>
+            <Button
+                MinWidth="44"
+                MinHeight="44"
+                Padding="10"
+                VerticalAlignment="Center"
+                Click="OnResumeAllDownloadsClick"
+                Visibility="{x:Bind ViewModel.CanResumeQueue, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                ToolTipService.ToolTip="Resume the queue"
+                AutomationProperties.Name="Resume all downloads">
+                <FontIcon Glyph="&#xE768;" />
+            </Button>
+            <Button
+                MinWidth="44"
+                MinHeight="44"
+                Padding="10"
+                VerticalAlignment="Center"
                 Click="OnOpenDownloadFolderClick"
                 ToolTipService.ToolTip="Open download folder"
                 AutomationProperties.Name="Open download folder">
@@ -117,10 +139,28 @@
             CornerRadius="8"
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             Visibility="{x:Bind ViewModel.HasMainStatus, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <TextBlock
-                Text="{x:Bind ViewModel.MainStatus, Mode=OneWay}"
-                TextWrapping="Wrap"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Text="{x:Bind ViewModel.MainStatus, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button
+                    Grid.Column="1"
+                    MinWidth="32"
+                    MinHeight="32"
+                    Padding="4"
+                    VerticalAlignment="Center"
+                    Click="OnDismissMainStatusClick"
+                    ToolTipService.ToolTip="Dismiss notice"
+                    AutomationProperties.Name="Dismiss notice">
+                    <FontIcon Glyph="&#xE711;" />
+                </Button>
+            </Grid>
         </Border>
 
         <Grid
@@ -162,6 +202,11 @@
                                         Background="#FFFBE8E8"
                                         CornerRadius="8"
                                         IsHitTestVisible="False"
+                                        Visibility="{Binding HasExtractionFailure, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Border
+                                        Background="#FFFBE8E8"
+                                        CornerRadius="8"
+                                        IsHitTestVisible="False"
                                         Visibility="{Binding IsCancelled, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <Grid Padding="16" ColumnSpacing="14" RowSpacing="8">
                                         <Grid.ColumnDefinitions>
@@ -175,6 +220,8 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
@@ -245,8 +292,8 @@
                                             Grid.RowSpan="2"
                                             IsEnabled="{Binding CanRun}"
                                             Click="OnRunDownloadClick"
-                                            ToolTipService.ToolTip="Open downloaded file"
-                                            AutomationProperties.Name="Open downloaded file">
+                                            ToolTipService.ToolTip="Open downloaded file or extracted folder"
+                                            AutomationProperties.Name="Open downloaded file or extracted folder">
                                             <FontIcon Glyph="&#xE768;" />
                                         </Button>
                                         <Button
@@ -298,6 +345,23 @@
                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                             FontSize="12"
                                             TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Grid.Row="7"
+                                            Grid.ColumnSpan="8"
+                                            Text="{Binding ExtractionFailureDetails}"
+                                            Visibility="{Binding HasExtractionFailure, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Foreground="#FFC42B1C"
+                                            FontSize="12"
+                                            TextWrapping="Wrap" />
+                                        <Button
+                                            Grid.Row="8"
+                                            Grid.ColumnSpan="8"
+                                            HorizontalAlignment="Left"
+                                            Content="Remove related files"
+                                            Click="OnRemoveRelatedFilesClick"
+                                            Visibility="{Binding CanRemoveRelatedFiles, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            ToolTipService.ToolTip="Delete this NZB's downloaded outputs, extracted folders, and saved retry data"
+                                            AutomationProperties.Name="Remove related downloaded and extracted files" />
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -337,22 +401,36 @@
                 </StackPanel>
             </Grid>
         </Grid>
-        <StackPanel
-            Grid.Row="3"
-            HorizontalAlignment="Right"
-            Orientation="Horizontal"
-            Spacing="8">
-            <HyperlinkButton
-                Content="{x:Bind ViewModel.UpdateLinkText, Mode=OneWay}"
-                NavigateUri="{x:Bind ViewModel.UpdateUri, Mode=OneWay}"
-                Visibility="{x:Bind ViewModel.HasUpdate, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                FontSize="10"
-                Padding="0"
-                MinHeight="0" />
-            <TextBlock
-                FontSize="10"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />
-        </StackPanel>
+        <Grid Grid.Row="3" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel
+                Grid.Column="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Orientation="Horizontal"
+                Spacing="8">
+                <HyperlinkButton
+                    Click="OnUpdateClick"
+                    Visibility="{x:Bind ViewModel.HasUpdate, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    FontSize="10"
+                    Padding="0"
+                    MinHeight="0">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.UpdateLinkText, Mode=OneWay}"
+                        FontSize="10"
+                        TextDecorations="Underline" />
+                </HyperlinkButton>
+                <TextBlock
+                    FontSize="10"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}"
+                    IsTextSelectionEnabled="False"
+                    ToolTipService.ToolTip="Click to view the changelog; Shift-click to install the latest release for testing"
+                    Tapped="OnVersionTapped" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Page>

@@ -21,13 +21,29 @@ public partial class DownloadEntry : ObservableObject
         string sourcePath,
         string? temporaryDirectory = null,
         Guid? id = null,
-        string? resumeDirectory = null)
+        string? resumeDirectory = null,
+        string? sourceFingerprint = null)
     {
         Name = name;
         SourcePath = sourcePath;
         TemporaryDirectory = temporaryDirectory;
         Id = id is { } restoredId && restoredId != Guid.Empty ? restoredId : Guid.NewGuid();
         ResumeDirectory = resumeDirectory;
+        SourceFingerprint = NormalizeFingerprint(sourceFingerprint);
+    }
+
+    private IReadOnlyList<string> _extractedDirectories = Array.Empty<string>();
+    public IReadOnlyList<string> ExtractedDirectories
+    {
+        get => _extractedDirectories;
+        private set
+        {
+            if (SetProperty(ref _extractedDirectories, value))
+            {
+                OnPropertyChanged(nameof(CanRun));
+                OnPropertyChanged(nameof(CanRemoveRelatedFiles));
+            }
+        }
     }
 
     public Guid Id { get; }
@@ -39,6 +55,8 @@ public partial class DownloadEntry : ObservableObject
     public string? TemporaryDirectory { get; }
 
     public string? ResumeDirectory { get; private set; }
+
+    public string SourceFingerprint { get; private set; }
 
     public ObservableCollection<string> LogEntries { get; } = [];
 
@@ -84,6 +102,28 @@ public partial class DownloadEntry : ObservableObject
         private set => SetProperty(ref _failureDetails, value);
     }
 
+    private string _extractionFailureDetails = "";
+    public string ExtractionFailureDetails
+    {
+        get => _extractionFailureDetails;
+        private set
+        {
+            if (SetProperty(ref _extractionFailureDetails, value))
+            {
+                OnPropertyChanged(nameof(HasExtractionFailure));
+                OnPropertyChanged(nameof(CanRemoveRelatedFiles));
+            }
+        }
+    }
+
+    public bool HasExtractionFailure => !string.IsNullOrWhiteSpace(ExtractionFailureDetails);
+
+    public bool CanRemoveRelatedFiles =>
+        HasExtractionFailure
+        && (OutputPaths.Count > 0
+            || ExtractedDirectories.Count > 0
+            || IsValidResumeDirectory(ResumeDirectory));
+
     private string _warningsText = "";
     public string WarningsText
     {
@@ -106,11 +146,12 @@ public partial class DownloadEntry : ObservableObject
             if (SetProperty(ref _outputPaths, value))
             {
                 OnPropertyChanged(nameof(CanRun));
+                OnPropertyChanged(nameof(CanRemoveRelatedFiles));
             }
         }
     }
 
-    public bool IsActive => Status is "Queued" or "Downloading" or "Checking PAR2";
+    public bool IsActive => Status is "Queued" or "Downloading" or "Checking PAR2" or "Extracting";
 
     public bool IsSuccessful => Status is "Completed" or "Completed with warnings";
 
@@ -166,6 +207,29 @@ public partial class DownloadEntry : ObservableObject
 
     public bool HasMetrics => !string.IsNullOrWhiteSpace(MetricsText);
 
+    private long _completedDataBytes;
+    public long CompletedDataBytes
+    {
+        get => _completedDataBytes;
+        private set => SetProperty(ref _completedDataBytes, Math.Max(0, value));
+    }
+
+    private double _completedElapsedSeconds;
+    public double CompletedElapsedSeconds
+    {
+        get => _completedElapsedSeconds;
+        private set => SetProperty(
+            ref _completedElapsedSeconds,
+            double.IsFinite(value) ? Math.Max(0, value) : 0);
+    }
+
+    private long _completedTransferBytes;
+    public long CompletedTransferBytes
+    {
+        get => _completedTransferBytes;
+        private set => SetProperty(ref _completedTransferBytes, Math.Max(0, value));
+    }
+
     private bool _isRetryReady;
     private bool _isRetryStarting;
 
@@ -174,7 +238,7 @@ public partial class DownloadEntry : ObservableObject
         && _isRetryReady
         && !_isRetryStarting;
 
-    public bool CanRun => GetRunnableOutputPath() is not null;
+    public bool CanRun => GetRunnableOutputPath() is not null || GetRunnableOutputDirectory() is not null;
 
     public CancellationToken CancellationToken => _cancellation.Token;
 
@@ -236,10 +300,11 @@ public partial class DownloadEntry : ObservableObject
 
     public static DownloadEntry Restore(DownloadHistoryItem history)
     {
-        var wasInterrupted = history.Status is "Queued" or "Downloading" or "Checking PAR2";
+        var wasInterrupted = history.Status is "Queued" or "Downloading" or "Checking PAR2" or "Extracting";
         var knownStatus = history.Status is "Queued"
             or "Downloading"
             or "Checking PAR2"
+            or "Extracting"
             or "Completed"
             or "Completed with warnings"
             or "Failed"
@@ -255,7 +320,8 @@ public partial class DownloadEntry : ObservableObject
             history.SourcePath,
             history.TemporaryDirectory,
             history.Id,
-            history.ResumeDirectory)
+            history.ResumeDirectory,
+            history.SourceFingerprint)
         {
             Progress = double.IsFinite(history.Progress)
                 ? Math.Clamp(history.Progress, 0, 100)
@@ -264,8 +330,13 @@ public partial class DownloadEntry : ObservableObject
             FailureDetails = failureDetails,
             WarningsText = history.WarningsText ?? "",
             OutputPaths = history.OutputPaths ?? [],
+            ExtractedDirectories = history.ExtractedDirectories ?? [],
             RetryableSegmentCount = history.RetryableSegmentCount,
-            MetricsText = history.MetricsText ?? ""
+            MetricsText = history.MetricsText ?? "",
+            CompletedDataBytes = history.CompletedDataBytes,
+            CompletedElapsedSeconds = history.CompletedElapsedSeconds,
+            CompletedTransferBytes = history.CompletedTransferBytes,
+            ExtractionFailureDetails = history.ExtractionFailureDetails ?? ""
         };
 
         foreach (var logEntry in history.LogEntries ?? [])
@@ -302,7 +373,13 @@ public partial class DownloadEntry : ObservableObject
         Id,
         ResumeDirectory,
         RetryableSegmentCount,
-        MetricsText);
+        MetricsText,
+        SourceFingerprint,
+        ExtractedDirectories.ToArray(),
+        CompletedDataBytes,
+        CompletedElapsedSeconds,
+        CompletedTransferBytes,
+        ExtractionFailureDetails);
 
     public void AddLog(string message)
     {
@@ -327,10 +404,33 @@ public partial class DownloadEntry : ObservableObject
 
     public void SetFailureDetails(string details) => FailureDetails = details;
 
+    internal void SetExtractionFailure(string? details) =>
+        ExtractionFailureDetails = details?.Trim() ?? "";
+
+    internal void RemoveExtractedDirectories(IEnumerable<string> directories)
+    {
+        var removedDirectories = directories.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ExtractedDirectories = ExtractedDirectories
+            .Where(directory => !removedDirectories.Contains(directory))
+            .ToArray();
+    }
+
+    internal void ClearResumeDirectoryIfRemoved(IEnumerable<string> directories)
+    {
+        if (ResumeDirectory is not null
+            && directories.Contains(ResumeDirectory, StringComparer.OrdinalIgnoreCase))
+        {
+            ResumeDirectory = null;
+            OnPropertyChanged(nameof(ResumeDirectory));
+            OnPropertyChanged(nameof(CanRemoveRelatedFiles));
+        }
+    }
+
     public void ResetForRetry()
     {
         FailureDetails = "";
         WarningsText = "";
+        SetExtractionFailure("");
         RetryableSegmentCount = 0;
         Progress = 0;
         ProgressText = "Retrying download";
@@ -353,6 +453,7 @@ public partial class DownloadEntry : ObservableObject
             ".usenet-resume",
             Id.ToString("N"));
         OnPropertyChanged(nameof(ResumeDirectory));
+        OnPropertyChanged(nameof(CanRemoveRelatedFiles));
         return ResumeDirectory;
     }
 
@@ -393,6 +494,21 @@ public partial class DownloadEntry : ObservableObject
         if (_downloadStartedAt is { } startedAt)
         {
             RefreshMetricsText(DateTimeOffset.Now - startedAt, isFinal: false);
+        }
+    }
+
+    internal void RecordCompletedMetrics(
+        long completedDataBytes,
+        long transferredBytes,
+        double elapsedSeconds)
+    {
+        CompletedDataBytes = completedDataBytes;
+        CompletedTransferBytes = CompletedTransferBytes > long.MaxValue - Math.Max(0, transferredBytes)
+            ? long.MaxValue
+            : CompletedTransferBytes + Math.Max(0, transferredBytes);
+        if (double.IsFinite(elapsedSeconds) && elapsedSeconds > 0)
+        {
+            CompletedElapsedSeconds += elapsedSeconds;
         }
     }
 
@@ -526,6 +642,24 @@ public partial class DownloadEntry : ObservableObject
             && !string.Equals(Path.GetExtension(path), ".par2", StringComparison.OrdinalIgnoreCase)
             && File.Exists(path));
 
+    public string? GetRunnableOutputDirectory() =>
+        ExtractedDirectories.FirstOrDefault(Directory.Exists);
+
+    public void SetSourceFingerprint(string fingerprint) =>
+        SourceFingerprint = NormalizeFingerprint(fingerprint);
+
+    public void AddExtractedDirectory(string directory)
+    {
+        var fullPath = Path.GetFullPath(directory);
+        if (!Directory.Exists(fullPath)
+            || ExtractedDirectories.Contains(fullPath, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        ExtractedDirectories = ExtractedDirectories.Append(fullPath).ToArray();
+    }
+
     public void ReportUnavailableArticles(int count, string? details = null)
     {
         if (count <= 0)
@@ -567,4 +701,9 @@ public partial class DownloadEntry : ObservableObject
             _cancellation.Cancel();
         }
     }
+
+    private static string NormalizeFingerprint(string? fingerprint) =>
+        fingerprint is { Length: 64 } && fingerprint.All(Uri.IsHexDigit)
+            ? fingerprint.ToUpperInvariant()
+            : "";
 }
