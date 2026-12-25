@@ -1,6 +1,6 @@
 # Usenet Downloader
 
-[English](USER_MANUAL.md) | **Nederlands** | [Changelog (English)](../CHANGELOG.md) | [Wijzigingen](../CHANGELOG.nl.md)
+[English](USER_MANUAL.md) | **Nederlands** | [Wijzigingen](../CHANGELOG.nl.md)
 
 ### Gebruikershandleiding voor Windows x64
 

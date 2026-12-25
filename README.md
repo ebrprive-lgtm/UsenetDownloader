@@ -1,6 +1,6 @@
 # Usenet Downloader
 
-**English** | [Nederlands](docs/USER_MANUAL.nl.md) | [Changelog](CHANGELOG.md) | [Wijzigingen (Nederlands)](CHANGELOG.nl.md)
+**English** | [Nederlands](README.nl.md) | [Changelog](CHANGELOG.md)
 
 ### Windows x64 user manual
 
@@ -103,7 +103,7 @@ The empty queue shows a reminder in the center of the download area. If the Usen
 ![Illustration of success, active, and failed download cards using fictional filenames](docs/images/main-window.svg)
 
 - **Progress bar and status** show the current activity for each NZB.
-- Select the app version at the bottom-right to view the formatted changelog. The [English changelog](CHANGELOG.md) is rendered on GitHub and linked at the top of this README; a [Dutch translation](CHANGELOG.nl.md) is available as well.
+- Select the app version at the bottom-right to view the formatted changelog. The [CHANGELOG.md](CHANGELOG.md) is rendered on GitHub and linked at the top of this README.
 - When GitHub has a newer stable release, an underlined update link appears immediately to the left of the version. Selecting it downloads and verifies the official executable with progress, then restarts into the update. An internet connection is needed to check for and download updates.
 - Shift-click the version string to force-install the latest release, even when it matches the current version. This is intended for testing the update flow.
 - **Green card** means the download completed. **Red card** means it failed or was cancelled. Active cards keep the neutral background.
